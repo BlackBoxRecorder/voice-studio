@@ -1,0 +1,173 @@
+/* ===== 自定义补充样式 (Tailwind 无法覆盖的部分) ===== */
+
+/* 状态指示器 */
+.status-indicator {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #9ca3af;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
+}
+
+.status-indicator.recording {
+  background: #ef4444;
+  animation: pulse 1.5s infinite;
+}
+
+.status-indicator.paused {
+  background: #f59e0b;
+}
+
+.status-indicator.processing {
+  background: #6366f1;
+  animation: pulse 1.5s infinite;
+}
+
+.status-indicator.success {
+  background: #10b981;
+}
+
+.status-indicator.error {
+  background: #ef4444;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.3); }
+}
+
+/* 音频可视化 */
+.visualizer-container {
+  background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+}
+
+#audioVisualizer {
+  width: 100%;
+  height: 60px;
+  display: block;
+}
+
+/* Tab 样式 */
+.tab-active {
+  background: white;
+  color: #4f46e5;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.tab-inactive {
+  background: transparent;
+  color: #6b7280;
+}
+
+.tab-inactive:hover {
+  color: #374151;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+/* 模式选择按钮 */
+.mode-select-btn {
+  border-color: #e5e7eb;
+  background: white;
+  color: #374151;
+}
+
+.mode-select-btn:hover {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+
+.mode-select-btn.active {
+  border-color: #6366f1;
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+/* 显示模式切换 */
+.display-mode-btn {
+  color: #9ca3af;
+}
+
+.display-mode-btn:hover {
+  color: #374151;
+}
+
+.display-mode-btn.active {
+  background: white;
+  color: #4f46e5;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* 控制按钮禁用态 */
+.ctrl-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 转录文字段落样式 */
+.transcript-paragraph {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  background: white;
+  border-radius: 6px;
+  border-left: 3px solid #6366f1;
+}
+
+.transcript-paragraph .timestamp {
+  color: #9ca3af;
+  font-size: 0.75rem;
+  margin-right: 8px;
+  font-family: monospace;
+}
+
+.transcript-paragraph.paragraph-mode {
+  line-height: 1.8;
+  text-align: justify;
+}
+
+/* Toast 提示 */
+.toast {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: #1f2937;
+  color: white;
+  padding: 10px 20px;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+  opacity: 0;
+  transition: all 0.3s ease;
+  z-index: 1000;
+  font-size: 0.875rem;
+}
+
+.toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+
+/* 滚动条 */
+.transcript-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.transcript-container::-webkit-scrollbar-track {
+  background: #f3f4f6;
+  border-radius: 3px;
+}
+
+.transcript-container::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+
+.transcript-container::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* 文件选择区拖拽高亮 */
+.file-zone-active {
+  border-color: #6366f1 !important;
+  background: #eef2ff !important;
+}

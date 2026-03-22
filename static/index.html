@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DashScope Audio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/css/custom.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
+          }
+        }
+      }
+    }
+  </script>
+</head>
+
+<body class="bg-gray-50 min-h-screen p-4 flex justify-center items-start">
+  <div class="bg-white w-full max-w-6xl rounded-2xl shadow-sm border border-gray-200 overflow-hidden min-h-[700px] flex flex-col">
+    <!-- Header -->
+    <div class="flex items-center px-5 py-3 border-b border-gray-100 space-x-2">
+      <div class="w-7 h-7 bg-primary-600 rounded-full flex items-center justify-center">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z">
+          </path>
+        </svg>
+      </div>
+      <h1 class="text-sm font-semibold text-gray-800">DashScope Audio</h1>
+      <span class="text-xs text-gray-400">语音转文字 / 文字转语音 / 声音克隆 / 生成字幕</span>
+    </div>
+
+    <!-- Main Content -->
+    <div class="p-5 flex-grow flex flex-col">
+      <!-- Tabs -->
+      <div class="flex space-x-1 mb-5 bg-gray-100 rounded-lg p-1 w-fit">
+        <button id="tab-asr" class="tab-btn tab-active px-5 py-2 rounded-md text-sm font-medium transition-all">
+          语音转文字
+        </button>
+        <button id="tab-tts" class="tab-btn tab-inactive px-5 py-2 rounded-md text-sm font-medium transition-all">
+          文字转语音
+        </button>
+        <button id="tab-clone" class="tab-btn tab-inactive px-5 py-2 rounded-md text-sm font-medium transition-all">
+          声音克隆
+        </button>
+        <button id="tab-subtitle" class="tab-btn tab-inactive px-5 py-2 rounded-md text-sm font-medium transition-all">
+          生成字幕
+        </button>
+      </div>
+
+      <!-- ==================== Tab 1: 语音转文字 (ASR) ==================== -->
+      <div id="section-asr" class="flex-grow flex flex-col">
+        <div class="flex flex-col lg:flex-row gap-5 flex-grow">
+          <!-- 左侧控制面板 -->
+          <div class="lg:w-80 flex-shrink-0 space-y-4">
+            <!-- 模式选择 -->
+            <div class="bg-gray-50 rounded-xl p-4 border border-gray-100">
+              <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 block">识别模式</label>
+              <div class="flex gap-2">
+                <button id="modeRealtime" class="mode-select-btn active flex-1 py-2 px-3 rounded-lg text-xs font-medium border-2 transition-all text-center">
+                  <div class="font-semibold">实时识别</div>
+                  <div class="text-gray-400 mt-0.5">边说边识别</div>
+                </button>
+                <button id="modeFileTrans" class="mode-select-btn flex-1 py-2 px-3 rounded-lg text-xs font-medium border-2 transition-all text-center">
+                  <div class="font-semibold">录音后识别</div>
+                  <div class="text-gray-400 mt-0.5">录完再识别</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- 模型选择 -->
+            <div class="bg-gray-50 rounded-xl p-4 border border-gray-100">
+              <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 block">选择模型</label>
+              <select id="modelSelectRealtime" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none">
+                <optgroup label="Qwen ASR">
+                  <option value="qwen3-asr-flash-realtime" selected>qwen3-asr-flash-realtime (推荐)</option>
+                </optgroup>
+                <optgroup label="Fun-ASR">
+                  <option value="fun-asr-realtime">fun-asr-realtime</option>
+                </optgroup>
+              </select>
+              <select id="modelSelectFile" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none hidden">
+                <optgroup label="千问录音文件识别">
+                  <option value="qwen3-asr-flash-filetrans" selected>qwen3-asr-flash-filetrans (推荐)</option>
+                </optgroup>
+                <optgroup label="Fun-ASR 录音文件识别">
+                  <option value="fun-asr">fun-asr</option>
+                </optgroup>
+                <optgroup label="Paraformer 录音文件识别">
+                  <option value="paraformer-v2">paraformer-v2</option>
+                </optgroup>
+              </select>
+              <div class="text-xs text-gray-400 mt-2" id="modelDescription">千问3 ASR Flash 实时语音识别，支持多语种高精度识别和情感识别</div>
+            </div>
+
+            <!-- 录音控制 -->
+            <div class="bg-gray-50 rounded-xl p-4 border border-gray-100 space-y-3">
+              <div class="flex items-center space-x-2">
+                <div class="status-indicator" id="statusIndicator"></div>
+                <span class="text-xs text-gray-500" id="statusText">准备就绪</span>
+              </div>
+
+              <div class="text-2xl font-mono text-center text-gray-700 tracking-wider" id="timer">00:00:00</div>
+
+              <div class="flex flex-wrap gap-2 justify-center">
+                <button id="startBtn" class="ctrl-btn bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <circle cx="12" cy="12" r="4" fill="currentColor"></circle>
+                  </svg>
+                  开始
+                </button>
+                <button id="pauseBtn" class="ctrl-btn bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors" disabled>
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="6" y="4" width="4" height="16"></rect>
+                    <rect x="14" y="4" width="4" height="16"></rect>
+                  </svg>
+                  暂停
+                </button>
+                <button id="resumeBtn" class="ctrl-btn bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors hidden" disabled>
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polygon points="10 8 16 12 10 16 10 8" fill="currentColor"></polygon>
+                  </svg>
+                  继续
+                </button>
+                <button id="stopBtn" class="ctrl-btn bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors" disabled>
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <rect x="8" y="8" width="8" height="8" fill="currentColor"></rect>
+                  </svg>
+                  停止
+                </button>
+                <button id="cancelBtn" class="ctrl-btn bg-gray-400 hover:bg-gray-500 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors hidden" disabled>
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="8" y1="8" x2="16" y2="16"></line>
+                    <line x1="16" y1="8" x2="8" y2="16"></line>
+                  </svg>
+                  取消
+                </button>
+              </div>
+
+              <!-- 音频可视化 -->
+              <div class="visualizer-container rounded-lg overflow-hidden bg-white border border-gray-200">
+                <canvas id="audioVisualizer" width="600" height="60"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧转录面板 -->
+          <div class="flex-grow flex flex-col min-h-[400px]">
+            <div class="bg-white rounded-xl border border-gray-200 flex flex-col flex-grow shadow-sm">
+              <!-- 面板头部 -->
+              <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                <h2 class="text-sm font-semibold text-gray-700">转录文字</h2>
+                <div class="flex items-center gap-2">
+                  <div class="flex bg-gray-100 rounded-md p-0.5">
+                    <button id="modeTimestamp" class="display-mode-btn active px-2.5 py-1 rounded text-xs font-medium transition-all">时间戳</button>
+                    <button id="modeParagraph" class="display-mode-btn px-2.5 py-1 rounded text-xs font-medium transition-all">段落</button>
+                  </div>
+                  <button id="copyBtn" class="text-xs text-gray-400 hover:text-primary-600 px-2 py-1 rounded transition-colors" disabled>复制</button>
+                  <button id="clearBtn" class="text-xs text-gray-400 hover:text-red-500 px-2 py-1 rounded transition-colors">清空</button>
+                </div>
+              </div>
+
+              <!-- 转录内容 -->
+              <div class="flex-grow overflow-y-auto p-4 transcript-container">
+                <div id="transcript" class="text-sm text-gray-700 leading-relaxed"></div>
+                <div id="interimText" class="text-sm text-gray-400 italic"></div>
+              </div>
+
+              <!-- 统计 -->
+              <div class="flex items-center justify-between px-4 py-2 border-t border-gray-100 text-xs text-gray-400">
+                <span id="charCount">0 字符</span>
+                <span id="wordCount">0 词</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== Tab 2: 文字转语音 (TTS) ==================== -->
+      <div id="section-tts" class="hidden flex-grow space-y-5">
+        <!-- 音色选择 -->
+        <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-4">
+          <h3 class="text-sm font-semibold text-gray-700">音色选择</h3>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+            <div class="flex items-center gap-4">
+              <span class="text-sm font-medium text-gray-600">使用模式:</span>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" name="ttsMode" value="basic" checked class="text-primary-500 focus:ring-primary-500">
+                <span class="text-sm">预设音色</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" name="ttsMode" value="custom" class="text-primary-500 focus:ring-primary-500">
+                <span class="text-sm">自定义音色</span>
+              </label>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-medium text-gray-600">选择音色:</span>
+              <select id="voiceSelect" class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:border-primary-500 outline-none min-w-[240px]">
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 文本输入 -->
+        <div class="bg-gray-50 rounded-xl p-5 border border-gray-100">
+          <h3 class="text-sm font-semibold text-gray-700 mb-3">输入文本</h3>
+          <textarea id="ttsText"
+            class="w-full h-56 border border-gray-200 rounded-lg p-3 outline-none focus:border-primary-500 text-sm resize-none bg-white"
+            placeholder="请输入要转换的文本..."></textarea>
+        </div>
+
+        <!-- 操作 -->
+        <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 flex items-center gap-4">
+          <button id="ttsBtn" class="bg-primary-600 hover:bg-primary-700 text-white px-8 py-2.5 rounded-lg text-sm font-medium transition-colors">
+            合成语音
+          </button>
+          <div id="ttsPlayerContainer" class="hidden flex-grow">
+            <audio id="ttsPlayer" controls class="w-full h-10"></audio>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== Tab 3: 声音克隆 ==================== -->
+      <div id="section-clone" class="hidden flex-grow space-y-5">
+        <!-- 上传参考音频 -->
+        <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-4">
+          <h3 class="text-sm font-semibold text-gray-700">上传参考音频</h3>
+
+          <!-- 文件选择区 -->
+          <div>
+            <input type="file" id="enrollFileInput" class="hidden" accept="audio/*">
+            <div id="enrollFileZone" class="border-2 border-dashed border-gray-300 rounded-lg p-4 flex items-center justify-center cursor-pointer hover:border-primary-400 transition-colors bg-white">
+              <svg class="w-5 h-5 text-gray-400 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+              </svg>
+              <span id="enrollFileName" class="text-sm text-gray-500 truncate max-w-xs">点击选择或拖拽音频文件</span>
+            </div>
+          </div>
+
+          <!-- 音色名称 + 操作 -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-medium text-gray-600 whitespace-nowrap">音色名称:</span>
+              <input type="text" id="enrollPrefix" value="myvoice"
+                class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:border-primary-500 outline-none w-40">
+              <button id="enrollBtn" class="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap">
+                上传并克隆音色
+              </button>
+            </div>
+            <span id="enrollPrefixError" class="text-red-500 text-xs ml-20 hidden">只允许字母和数字，且长度需小于10位</span>
+          </div>
+        </div>
+
+        <!-- 管理音色列表 -->
+        <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-gray-700">已有音色</h3>
+            <button id="refreshVoicesBtn" class="text-xs text-primary-600 hover:text-primary-700 font-medium transition-colors">
+              刷新列表
+            </button>
+          </div>
+          <div id="voiceListContainer" class="space-y-2 max-h-72 overflow-y-auto">
+            <div class="text-gray-400 text-sm">加载中...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== Tab 4: 生成字幕 ==================== -->
+      <div id="section-subtitle" class="hidden flex-grow space-y-5">
+        <!-- 上传音频文件 -->
+        <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-4">
+          <h3 class="text-sm font-semibold text-gray-700">上传音频文件</h3>
+          <div>
+            <input type="file" id="subtitleFileInput" class="hidden" accept=".mp3,.wav,.m4a,.ogg,.aac,.flac,.webm">
+            <div id="subtitleFileZone" class="border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:border-primary-400 transition-colors bg-white">
+              <svg class="w-8 h-8 text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+              </svg>
+              <span id="subtitleFileName" class="text-sm text-gray-500">点击选择或拖拽音频文件</span>
+              <span class="text-xs text-gray-400 mt-1">支持 mp3/wav/m4a/ogg/aac/flac/webm，最大 100MB</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 上传文案文本 -->
+        <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-gray-700">上传文案文本</h3>
+            <span class="text-xs text-gray-400">可选，每行对应一条字幕</span>
+          </div>
+          <div>
+            <input type="file" id="subtitleTextFileInput" class="hidden" accept=".txt">
+            <div id="subtitleTextFileZone" class="border-2 border-dashed border-gray-300 rounded-lg p-4 flex items-center justify-center cursor-pointer hover:border-primary-400 transition-colors bg-white">
+              <svg class="w-5 h-5 text-gray-400 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+              </svg>
+              <span id="subtitleTextFileName" class="text-sm text-gray-500">点击选择或拖拽文本文件 (.txt)</span>
+            </div>
+          </div>
+          <div id="subtitleTextPreview" class="hidden bg-white rounded-lg border border-gray-200 p-3 max-h-40 overflow-y-auto">
+            <div id="subtitleTextPreviewContent" class="text-xs text-gray-600 leading-relaxed whitespace-pre-line"></div>
+          </div>
+        </div>
+
+        <!-- 模型选择 -->
+        <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-3">
+          <h3 class="text-sm font-semibold text-gray-700">选择识别模型</h3>
+          <select id="subtitleModelSelect" class="w-full max-w-md border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 outline-none">
+            <optgroup label="千问录音文件识别">
+              <option value="qwen3-asr-flash-filetrans" selected>qwen3-asr-flash-filetrans (推荐)</option>
+            </optgroup>
+            <optgroup label="Fun-ASR 录音文件识别">
+              <option value="fun-asr">fun-asr</option>
+            </optgroup>
+            <optgroup label="Paraformer 录音文件识别">
+              <option value="paraformer-v2">paraformer-v2</option>
+            </optgroup>
+          </select>
+          <div id="subtitleModelDesc" class="text-xs text-gray-400">支持最长12小时录音，情感识别，字级别时间戳</div>
+        </div>
+
+        <!-- 操作区 -->
+        <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-3">
+          <div class="flex items-center gap-4">
+            <button id="subtitleSubmitBtn" class="bg-primary-600 hover:bg-primary-700 text-white px-8 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"></path>
+              </svg>
+              生成字幕
+            </button>
+            <div class="flex items-center gap-2">
+              <div id="subtitleStatusIndicator" class="status-indicator hidden"></div>
+              <span id="subtitleStatus" class="text-xs text-gray-500"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 结果区 -->
+        <div id="subtitleResult" class="hidden space-y-4">
+          <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-semibold text-gray-700">字幕预览</h3>
+                <span id="subtitleCount" class="text-xs text-gray-400"></span>
+              </div>
+              <button id="subtitleDownloadBtn" class="bg-primary-600 hover:bg-primary-700 text-white px-4 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                下载 SRT
+              </button>
+            </div>
+            <div id="subtitlePreview" class="max-h-96 overflow-y-auto p-4 text-sm text-gray-700 leading-relaxed space-y-3">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="px-5 py-3 border-t border-gray-100 text-center">
+      <p class="text-xs text-gray-400">Powered by 阿里云百炼 DashScope (Qwen ASR / Fun-ASR / CosyVoice)</p>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+
+</html>
