@@ -198,6 +198,11 @@ async function startSubtitleGeneration() {
         return;
     }
 
+    if (!textLines || textLines.length === 0) {
+        showToast('请先上传文案文本文件');
+        return;
+    }
+
     const submitBtn = document.getElementById('subtitleSubmitBtn');
     const statusIndicator = document.getElementById('subtitleStatusIndicator');
     const statusText = document.getElementById('subtitleStatus');
