@@ -7,7 +7,7 @@ import logging
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.services.dashscope_ws import DashScopeWSProxy
-from app.config import MODEL_CONFIG
+from app.config import MODEL_CONFIG, WS_AUDIO_CHUNK_SIZE_LIMIT
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -70,11 +70,18 @@ async def websocket_asr_endpoint(websocket: WebSocket):
                             await upstream_task
                         except (asyncio.CancelledError, Exception):
                             pass
-                    await proxy.close()
-                    proxy = DashScopeWSProxy()
 
                 try:
-                    await proxy.connect(model)
+                    # 安全模式：先创建新连接，成功后才关闭旧连接
+                    new_proxy = DashScopeWSProxy()
+                    try:
+                        await new_proxy.connect(model)
+                        await proxy.close()  # 新连接成功后才关闭旧的
+                        proxy = new_proxy
+                    except Exception as e:
+                        logger.warning(f"连接语音识别服务失败: {e}")
+                        await new_proxy.close()  # 失败时清理新 proxy
+                        raise
                     # 启动上游消息监听
                     upstream_task = asyncio.create_task(upstream_listener())
                 except Exception as e:
@@ -90,7 +97,7 @@ async def websocket_asr_endpoint(websocket: WebSocket):
                             {"type": "error", "message": "音频数据格式错误，应为 base64 字符串"}
                         )
                         continue
-                    if len(audio_data) > 1024 * 1024:
+                    if len(audio_data) > WS_AUDIO_CHUNK_SIZE_LIMIT:
                         await websocket.send_json(
                             {"type": "error", "message": "音频数据包过大，最大支持 1MB"}
                         )
@@ -102,7 +109,7 @@ async def websocket_asr_endpoint(websocket: WebSocket):
                     await proxy.commit()
 
             elif msg_type in ("stop", "finish"):
-                logger.info("[Client] 结束识别")
+                logger.debug("[Client] 结束识别")
                 if proxy.is_connected:
                     await proxy.finish()
                 # 等待上游任务处理剩余消息
@@ -116,9 +123,9 @@ async def websocket_asr_endpoint(websocket: WebSocket):
                 proxy = DashScopeWSProxy()
 
     except WebSocketDisconnect:
-        logger.info("[Client] 断开连接")
+        logger.debug("[Client] 断开连接")
     except Exception as e:
-        logger.error(f"[Client] WebSocket 异常: {e}")
+        logger.error(f"[Client] WebSocket 异常: {e}", exc_info=True)
     finally:
         if upstream_task:
             upstream_task.cancel()

@@ -3,9 +3,10 @@
  */
 
 import { showToast } from './ui.js';
+import { setupDragAndDrop, createPollingTask } from './utils.js';
+import { MAX_FILE_SIZE, POLL_INTERVAL, MAX_POLL_COUNT, API_ENDPOINTS } from './config.js';
 
 const ALLOWED_EXTENSIONS = ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac', '.webm'];
-const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
 
 const MODEL_DESCRIPTIONS = {
     'qwen3-asr-flash-filetrans': '支持最长12小时录音，情感识别，字级别时间戳',
@@ -29,64 +30,15 @@ export function initSubtitle() {
 
     if (!fileZone || !fileInput) return;
 
-    // 点击上传区触发文件选择
-    fileZone.addEventListener('click', () => fileInput.click());
-
-    // 文件选择
-    fileInput.addEventListener('change', function () {
-        handleFileSelect(this.files[0]);
-    });
-
-    // 拖拽上传
-    fileZone.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        fileZone.classList.add('border-primary-400');
-    });
-
-    fileZone.addEventListener('dragleave', () => {
-        fileZone.classList.remove('border-primary-400');
-    });
-
-    fileZone.addEventListener('drop', (e) => {
-        e.preventDefault();
-        fileZone.classList.remove('border-primary-400');
-        const file = e.dataTransfer.files[0];
-        if (file) {
-            handleFileSelect(file);
-            fileInput.files = e.dataTransfer.files;
-        }
-    });
+    // 使用通用拖拽函数设置音频文件上传区
+    setupDragAndDrop(fileZone, fileInput, handleFileSelect);
 
     // 文案文本文件上传
     const textFileInput = document.getElementById('subtitleTextFileInput');
     const textFileZone = document.getElementById('subtitleTextFileZone');
 
-    if (textFileZone && textFileInput) {
-        textFileZone.addEventListener('click', () => textFileInput.click());
-
-        textFileInput.addEventListener('change', function () {
-            handleTextFileSelect(this.files[0]);
-        });
-
-        textFileZone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            textFileZone.classList.add('border-primary-400');
-        });
-
-        textFileZone.addEventListener('dragleave', () => {
-            textFileZone.classList.remove('border-primary-400');
-        });
-
-        textFileZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            textFileZone.classList.remove('border-primary-400');
-            const file = e.dataTransfer.files[0];
-            if (file) {
-                handleTextFileSelect(file);
-                textFileInput.files = e.dataTransfer.files;
-            }
-        });
-    }
+    // 使用通用拖拽函数设置文本文件上传区
+    setupDragAndDrop(textFileZone, textFileInput, handleTextFileSelect);
 
     // 模型选择描述更新
     if (modelSelect) {
@@ -225,7 +177,7 @@ async function startSubtitleGeneration() {
         formData.append('audio', selectedFile, selectedFile.name);
         formData.append('model', modelSelect.value);
 
-        const submitResponse = await fetch('/api/transcription/submit', {
+        const submitResponse = await fetch(API_ENDPOINTS.TRANSCRIPTION_SUBMIT, {
             method: 'POST',
             body: formData
         });
@@ -250,9 +202,6 @@ async function startSubtitleGeneration() {
 }
 
 function startSubtitlePolling(taskId, model) {
-    let pollCount = 0;
-    const maxPolls = 300;
-
     if (subtitlePollInterval) {
         clearInterval(subtitlePollInterval);
         subtitlePollInterval = null;
@@ -261,94 +210,82 @@ function startSubtitlePolling(taskId, model) {
     const statusText = document.getElementById('subtitleStatus');
     const statusIndicator = document.getElementById('subtitleStatusIndicator');
 
-    subtitlePollInterval = setInterval(async () => {
-        pollCount++;
+    subtitlePollInterval = createPollingTask({
+        queryFn: async () => {
+            const response = await fetch(`${API_ENDPOINTS.TRANSCRIPTION_QUERY}/${taskId}?model=${model}`);
+            if (!response.ok) {
+                throw new Error('查询任务状态失败');
+            }
+            return await response.json();
+        },
+        onSuccess: async (result) => {
+            subtitlePollInterval = null;
 
-        if (pollCount > maxPolls) {
-            clearInterval(subtitlePollInterval);
+            if (result.fetchError) {
+                statusText.textContent = '识别完成，但获取结果失败';
+                statusIndicator.className = 'status-indicator error';
+                showToast('获取转写结果失败: ' + result.fetchError);
+                resetSubmitBtn();
+                return;
+            }
+
+            if (result.transcription) {
+                subtitleTranscription = result.transcription;
+                statusText.textContent = '正在生成字幕预览...';
+                // 调用后端生成预览数据
+                try {
+                    const previewResponse = await fetch(API_ENDPOINTS.SUBTITLE_PREVIEW, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            transcription: subtitleTranscription,
+                            text_lines: textLines,
+                            return_preview: true
+                        })
+                    });
+                    if (previewResponse.ok) {
+                        const previewData = await previewResponse.text();
+                        renderSubtitlePreview(previewData);
+                        statusText.textContent = '识别完成';
+                        statusIndicator.className = 'status-indicator success';
+                        showToast('识别完成，字幕已生成');
+                    } else {
+                        throw new Error('预览生成失败');
+                    }
+                } catch (err) {
+                    statusText.textContent = '预览生成失败';
+                    statusIndicator.className = 'status-indicator error';
+                    console.error('[Subtitle] Preview generation failed:', err);
+                    showToast('字幕预览生成失败: ' + err.message);
+                }
+            } else {
+                statusText.textContent = '识别完成，但结果为空';
+                statusIndicator.className = 'status-indicator error';
+                showToast('转写结果为空');
+            }
+
+            resetSubmitBtn();
+        },
+        onFailed: () => {
+            subtitlePollInterval = null;
+            statusText.textContent = '识别失败';
+            statusIndicator.className = 'status-indicator error';
+            showToast('识别失败');
+            resetSubmitBtn();
+        },
+        onTimeout: () => {
             subtitlePollInterval = null;
             statusText.textContent = '识别超时';
             statusIndicator.className = 'status-indicator error';
             showToast('任务处理时间过长，请稍后重试');
             resetSubmitBtn();
-            return;
-        }
-
-        try {
-            const response = await fetch(`/api/transcription/query/${taskId}?model=${model}`);
-
-            if (!response.ok) {
-                throw new Error('查询任务状态失败');
-            }
-
-            const result = await response.json();
-            const status = result.status;
-
-            if (status === 'SUCCEEDED') {
-                clearInterval(subtitlePollInterval);
-                subtitlePollInterval = null;
-
-                if (result.fetchError) {
-                    statusText.textContent = '识别完成，但获取结果失败';
-                    statusIndicator.className = 'status-indicator error';
-                    showToast('获取转写结果失败: ' + result.fetchError);
-                    resetSubmitBtn();
-                    return;
-                }
-
-                if (result.transcription) {
-                    subtitleTranscription = result.transcription;
-                    statusText.textContent = '正在生成字幕预览...';
-                    // 调用后端生成预览数据
-                    try {
-                        const previewResponse = await fetch('/api/subtitle/preview', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                transcription: subtitleTranscription,
-                                text_lines: textLines,
-                                return_preview: true
-                            })
-                        });
-                        if (previewResponse.ok) {
-                            const previewData = await previewResponse.text();
-                            renderSubtitlePreview(previewData);
-                            statusText.textContent = '识别完成';
-                            statusIndicator.className = 'status-indicator success';
-                            showToast('识别完成，字幕已生成');
-                        } else {
-                            throw new Error('预览生成失败');
-                        }
-                    } catch (err) {
-                        statusText.textContent = '预览生成失败';
-                        statusIndicator.className = 'status-indicator error';
-                        console.error('[Subtitle] Preview generation failed:', err);
-                        showToast('字幕预览生成失败: ' + err.message);
-                    }
-                } else {
-                    statusText.textContent = '识别完成，但结果为空';
-                    statusIndicator.className = 'status-indicator error';
-                    showToast('转写结果为空');
-                }
-
-                resetSubmitBtn();
-
-            } else if (status === 'FAILED' || status === 'UNKNOWN') {
-                clearInterval(subtitlePollInterval);
-                subtitlePollInterval = null;
-                statusText.textContent = '识别失败';
-                statusIndicator.className = 'status-indicator error';
-                showToast('识别失败');
-                resetSubmitBtn();
-
-            } else {
-                statusText.textContent = `正在识别中... (${pollCount * 2}s)`;
-            }
-
-        } catch (error) {
-            console.error('[Subtitle] 查询失败:', error);
-        }
-    }, 2000);
+        },
+        onProgress: (pollCount) => {
+            statusText.textContent = `正在识别中... (${pollCount * 2}s)`;
+        },
+        interval: POLL_INTERVAL,
+        maxPolls: MAX_POLL_COUNT
+    });
 }
 
 function resetSubmitBtn() {
@@ -449,7 +386,7 @@ async function downloadSrt() {
             requestBody.text_lines = textLines;
         }
 
-        const response = await fetch('/api/subtitle/generate-srt', {
+        const response = await fetch(API_ENDPOINTS.SUBTITLE_GENERATE, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(requestBody)

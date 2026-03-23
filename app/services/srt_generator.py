@@ -3,7 +3,18 @@
 import logging
 from typing import Any
 
+from app.config import (
+    SRT_ALIGNMENT_THRESHOLD,
+    SRT_FALLBACK_DURATION_MS,
+    SRT_CHAR_DURATION_ESTIMATE_MS,
+)
+
 logger = logging.getLogger(__name__)
+
+
+def _is_content_char(c: str) -> bool:
+    """判断字符是否为有效内容字符（字母、数字、中文等）"""
+    return c.isalnum() or '\u4e00' <= c <= '\u9fff'
 
 
 def generate_srt(transcription: Any, text_lines: list[str] | None = None) -> str:
@@ -20,9 +31,37 @@ def generate_srt(transcription: Any, text_lines: list[str] | None = None) -> str
             if segments:
                 logger.info("[SRT] 文本对齐成功")
                 return _segments_to_srt(segments)
-            logger.warning("[SRT] 文本对齐失败")
+            logger.warning("[SRT] 文本对齐失败，尝试使用句级时间戳 fallback")
 
+    # fallback: 使用句级时间戳生成
+    fallback_segments = _generate_sentence_segments(transcription)
+    if fallback_segments:
+        logger.info("[SRT] 使用句级时间戳生成字幕")
+        return _segments_to_srt(fallback_segments)
+
+    logger.warning("[SRT] 无法生成字幕，返回空字符串")
     return ""
+
+
+def _generate_sentence_segments(transcription: Any) -> list[dict]:
+    """使用句级时间戳直接生成字幕片段（fallback 方式）"""
+    sentences = _extract_sentences_raw(transcription)
+    if not sentences:
+        return []
+
+    segments = []
+    for sentence in sentences:
+        text = sentence.get("text") or ""
+        if not text.strip():
+            continue
+        begin = int(sentence.get("begin_time") or sentence.get("start_time") or 0)
+        end = int(sentence.get("end_time") or begin + SRT_FALLBACK_DURATION_MS)
+        segments.append({
+            "begin_time": begin,
+            "end_time": end,
+            "text": text.strip(),
+        })
+    return segments
 
 
 
@@ -150,8 +189,8 @@ def _align_lines_to_timeline(
     norm_entries = []  # [{"idx": int, "char": str}]
     for i, entry in enumerate(char_timeline):
         c = entry["char"]
-        if c.isalnum():
-            norm_entries.append({"idx": i, "char": c.lower()})
+        if _is_content_char(c):
+            norm_entries.append({"idx": i, "char": c.lower() if c.isascii() else c})
 
     if not norm_entries:
         return []
@@ -163,7 +202,7 @@ def _align_lines_to_timeline(
 
     for line in text_lines:
         # 归一化用户文本行
-        norm_line = [c.lower() for c in line if c.isalnum()]
+        norm_line = [(c.lower() if c.isascii() else c) for c in line if _is_content_char(c)]
         if not norm_line:
             continue
 
@@ -184,7 +223,16 @@ def _align_lines_to_timeline(
         # 计算匹配率
         match_ratio = line_pos / len(norm_line) if norm_line else 0
 
-        if match_start_idx is not None and match_ratio >= 0.4:
+        # 根据文本长度动态调整阈值
+        norm_line_len = len(norm_line)
+        if norm_line_len <= 2:
+            threshold = 1.0
+        elif norm_line_len <= 5:
+            threshold = 0.8
+        else:
+            threshold = SRT_ALIGNMENT_THRESHOLD
+
+        if match_start_idx is not None and match_ratio >= threshold:
             begin_time = char_timeline[match_start_idx]["time"]
             # end_time 使用匹配到的最后一个字符的下一个字符时间，或最后字符时间 + 缓冲
             if match_end_idx + 1 < len(char_timeline):
@@ -201,7 +249,7 @@ def _align_lines_to_timeline(
         else:
             # 匹配失败：使用前一段 end_time 作为起点
             prev_end = segments[-1]["end_time"] if segments else total_audio_begin
-            duration = max(2000, len(line) * 150)
+            duration = max(SRT_FALLBACK_DURATION_MS, len(line) * SRT_CHAR_DURATION_ESTIMATE_MS)
             segments.append({
                 "begin_time": prev_end,
                 "end_time": prev_end + duration,
@@ -212,14 +260,14 @@ def _align_lines_to_timeline(
     # 后处理：确保时间单调递增且 end > begin
     for i, seg in enumerate(segments):
         if seg["end_time"] <= seg["begin_time"]:
-            seg["end_time"] = seg["begin_time"] + 2000
+            seg["end_time"] = seg["begin_time"] + SRT_FALLBACK_DURATION_MS
         if i > 0 and seg["begin_time"] < segments[i - 1]["end_time"]:
             seg["begin_time"] = segments[i - 1]["end_time"]
             if seg["end_time"] <= seg["begin_time"]:
-                seg["end_time"] = seg["begin_time"] + 2000
+                seg["end_time"] = seg["begin_time"] + SRT_FALLBACK_DURATION_MS
 
     # 最后一段的 end_time 不超过音频总时长（加缓冲）
-    if segments and segments[-1]["end_time"] > total_audio_end + 2000:
+    if segments and segments[-1]["end_time"] > total_audio_end + SRT_FALLBACK_DURATION_MS:
         segments[-1]["end_time"] = total_audio_end + 1000
 
     return segments

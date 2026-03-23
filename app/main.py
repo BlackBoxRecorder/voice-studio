@@ -21,9 +21,9 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 启动时确保目录存在
-    FILES_DIR.mkdir(exist_ok=True)
-    UPLOADS_DIR.mkdir(exist_ok=True)
-    STATIC_DIR.mkdir(exist_ok=True)
+    FILES_DIR.mkdir(parents=True, exist_ok=True)
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    STATIC_DIR.mkdir(parents=True, exist_ok=True)
     logger.info(f"Files directory: {FILES_DIR.absolute()}")
     logger.info(f"Uploads directory: {UPLOADS_DIR.absolute()}")
     yield
@@ -39,12 +39,14 @@ app = FastAPI(
 
 # CORS
 origins = ALLOWED_ORIGINS.split(",") if ALLOWED_ORIGINS != "*" else ["*"]
+is_wildcard = origins == ["*"]
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=not is_wildcard,  # 通配符时不允许凭证
+    allow_methods=["GET", "POST", "PUT", "DELETE"] if is_wildcard else ["*"],
+    allow_headers=["Content-Type", "Authorization"] if is_wildcard else ["*"],
 )
 
 # 注册路由

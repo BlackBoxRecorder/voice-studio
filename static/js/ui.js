@@ -112,7 +112,8 @@ export function initAudioVisualizer(analyser) {
     const dataArray = new Uint8Array(bufferLength);
 
     function draw() {
-        if (!state.isRecording) return;
+        // 暂停或停止录音时不绘制
+        if (!state.isRecording || state.isPaused) return;
 
         analyser.getByteFrequencyData(dataArray);
 
@@ -140,7 +141,8 @@ export function initAudioVisualizer(analyser) {
         }
     }
 
-    state.setVisualizationInterval(setInterval(draw, 50));
+    // 从 50ms (20fps) 改为 100ms (10fps)，减少资源消耗
+    state.setVisualizationInterval(setInterval(draw, 100));
 }
 
 export function stopAudioVisualizer() {

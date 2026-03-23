@@ -5,8 +5,9 @@
 import * as state from './state.js';
 import * as dom from './dom.js';
 import { showToast, updateStats } from './ui.js';
-import { normalizePunctuation, formatDuration } from './utils.js';
+import { normalizePunctuation, formatDuration, createPollingTask } from './utils.js';
 import { renderTranscript } from './transcript.js';
+import { POLL_INTERVAL, MAX_POLL_COUNT, API_ENDPOINTS } from './config.js';
 
 export async function startFileTranscription() {
     if (!state.recordedBlob) {
@@ -24,7 +25,7 @@ export async function startFileTranscription() {
         formData.append('audio', state.recordedBlob, 'recording.webm');
         formData.append('model', state.currentModel);
 
-        const submitResponse = await fetch('/api/transcription/submit', {
+        const submitResponse = await fetch(API_ENDPOINTS.TRANSCRIPTION_SUBMIT, {
             method: 'POST',
             body: formData
         });
@@ -51,74 +52,58 @@ export async function startFileTranscription() {
 }
 
 function startTranscriptionPolling(taskId) {
-    let pollCount = 0;
-    const maxPolls = 300;
-
     if (state.transcriptionPollInterval) {
         clearInterval(state.transcriptionPollInterval);
         state.setTranscriptionPollInterval(null);
     }
 
-    const interval = setInterval(async () => {
-        pollCount++;
-
-        if (pollCount > maxPolls) {
-            clearInterval(interval);
-            dom.statusText.textContent = '识别超时';
-            dom.statusIndicator.className = 'status-indicator error';
-            showToast('任务处理时间过长，请稍后手动查询');
-            return;
-        }
-
-        try {
-            const queryUrl = `/api/transcription/query/${taskId}?model=${state.currentModel}`;
+    const interval = createPollingTask({
+        queryFn: async () => {
+            const queryUrl = `${API_ENDPOINTS.TRANSCRIPTION_QUERY}/${taskId}?model=${state.currentModel}`;
             const response = await fetch(queryUrl);
-
             if (!response.ok) {
                 throw new Error('查询任务状态失败');
             }
+            return await response.json();
+        },
+        onSuccess: (result) => {
+            dom.statusText.textContent = '识别完成';
+            dom.statusIndicator.className = 'status-indicator success';
 
-            const result = await response.json();
-            const status = result.status;
-
-            console.log(`[FileTranscription] 任务状态 [${pollCount}]:`, status);
-
-            if (status === 'SUCCEEDED') {
-                clearInterval(interval);
-                dom.statusText.textContent = '识别完成';
-                dom.statusIndicator.className = 'status-indicator success';
-
-                if (result.fetchError) {
-                    console.error('[FileTranscription] 获取转写结果失败:', result.fetchError);
-                    dom.statusText.textContent = '识别完成，但获取结果失败';
-                    dom.statusIndicator.className = 'status-indicator warning';
-                    showToast('识别结果获取失败: ' + result.fetchError);
-                }
-
-                if (result.transcription) {
-                    handleTranscriptionResult(result.transcription);
-                    showToast('录音文件识别完成');
-                } else if (!result.fetchError) {
-                    console.error('[FileTranscription] 转写结果为空，原始输出:', result.rawOutput);
-                    dom.statusText.textContent = '识别完成，但结果为空';
-                    dom.statusIndicator.className = 'status-indicator warning';
-                    showToast('转写结果为空，请检查控制台');
-                }
-
-            } else if (status === 'FAILED' || status === 'UNKNOWN') {
-                clearInterval(interval);
-                dom.statusText.textContent = '识别失败';
-                dom.statusIndicator.className = 'status-indicator error';
-                showToast('识别失败');
-
-            } else {
-                dom.statusText.textContent = `正在识别中... (${pollCount * 2}s)`;
+            if (result.fetchError) {
+                console.error('[FileTranscription] 获取转写结果失败:', result.fetchError);
+                dom.statusText.textContent = '识别完成，但获取结果失败';
+                dom.statusIndicator.className = 'status-indicator warning';
+                showToast('识别结果获取失败: ' + result.fetchError);
             }
 
-        } catch (error) {
-            console.error('[FileTranscription] 查询失败:', error);
-        }
-    }, 2000);
+            if (result.transcription) {
+                handleTranscriptionResult(result.transcription);
+                showToast('录音文件识别完成');
+            } else if (!result.fetchError) {
+                console.error('[FileTranscription] 转写结果为空，原始输出:', result.rawOutput);
+                dom.statusText.textContent = '识别完成，但结果为空';
+                dom.statusIndicator.className = 'status-indicator warning';
+                showToast('转写结果为空，请检查控制台');
+            }
+        },
+        onFailed: () => {
+            dom.statusText.textContent = '识别失败';
+            dom.statusIndicator.className = 'status-indicator error';
+            showToast('识别失败');
+        },
+        onTimeout: () => {
+            dom.statusText.textContent = '识别超时';
+            dom.statusIndicator.className = 'status-indicator error';
+            showToast('任务处理时间过长，请稍后手动查询');
+        },
+        onProgress: (pollCount) => {
+            console.log(`[FileTranscription] 任务状态 [${pollCount}]: polling...`);
+            dom.statusText.textContent = `正在识别中... (${pollCount * 2}s)`;
+        },
+        interval: POLL_INTERVAL,
+        maxPolls: MAX_POLL_COUNT
+    });
 
     state.setTranscriptionPollInterval(interval);
 }

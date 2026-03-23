@@ -22,6 +22,7 @@ OSS_ACCESS_KEY_ID = os.getenv("OSS_ACCESS_KEY_ID", "")
 OSS_ACCESS_KEY_SECRET = os.getenv("OSS_ACCESS_KEY_SECRET", "")
 OSS_ENDPOINT = os.getenv("OSS_ENDPOINT", "")
 OSS_BUCKET_NAME = os.getenv("OSS_BUCKET", "")
+OSS_REGION = os.getenv("OSS_REGION", "")
 
 # 服务器配置
 HOST = os.getenv("HOST", "127.0.0.1")
@@ -69,3 +70,19 @@ FILE_TRANSCRIPTION_MODELS = {
 # 允许上传的音频格式
 ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".flac", ".webm"}
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024  # 100MB
+
+# TTS 输出文件前缀
+TTS_BASIC_OUTPUT_PREFIX = "basic_tts_output_"
+TTS_CUSTOM_OUTPUT_PREFIX = "custom_voice_output_"
+
+# 语音注册轮询参数
+VOICE_ENROLL_MAX_ATTEMPTS = 20
+VOICE_ENROLL_POLL_INTERVAL = 5  # seconds
+
+# SRT 生成参数
+SRT_ALIGNMENT_THRESHOLD = 0.4
+SRT_FALLBACK_DURATION_MS = 2000
+SRT_CHAR_DURATION_ESTIMATE_MS = 150
+
+# WebSocket 音频包大小限制
+WS_AUDIO_CHUNK_SIZE_LIMIT = 1024 * 1024  # 1MB

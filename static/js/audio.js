@@ -30,10 +30,16 @@ export async function startRecording() {
         });
         state.setMediaStream(stream);
 
-        const ctx = new (window.AudioContext || window.webkitAudioContext)({
-            sampleRate: 16000
-        });
-        state.setAudioContext(ctx);
+        // 复用已有的 AudioContext，避免资源泄漏
+        let ctx = state.audioContext;
+        if (!ctx || ctx.state === 'closed') {
+            ctx = new (window.AudioContext || window.webkitAudioContext)({
+                sampleRate: 16000
+            });
+            state.setAudioContext(ctx);
+        } else if (ctx.state === 'suspended') {
+            await ctx.resume();
+        }
 
         const source = ctx.createMediaStreamSource(stream);
         const analyser = ctx.createAnalyser();
@@ -65,10 +71,8 @@ export async function startRecording() {
             processor.connect(gainNode);
             gainNode.connect(ctx.destination);
 
-            import('./state.js').then(({ setAudioProcessor, setAudioSource }) => {
-                setAudioProcessor(processor);
-                setAudioSource(source);
-            });
+            state.setAudioProcessor(processor);
+            state.setAudioSource(source);
 
             state.ws.send(JSON.stringify({ type: 'start', model: state.currentModel }));
         } else {
@@ -120,11 +124,9 @@ export function pauseRecording() {
     state.setIsPaused(true);
 
     if (state.recognitionMode === 'realtime') {
-        import('./state.js').then(({ audioProcessors }) => {
-            if (audioProcessors.processor && audioProcessors.source) {
-                audioProcessors.source.disconnect(audioProcessors.processor);
-            }
-        });
+        if (state.audioProcessors.processor && state.audioProcessors.source) {
+            state.audioProcessors.source.disconnect(state.audioProcessors.processor);
+        }
     } else {
         if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
             state.mediaRecorder.pause();
@@ -140,11 +142,9 @@ export function resumeRecording() {
     state.setIsPaused(false);
 
     if (state.recognitionMode === 'realtime') {
-        import('./state.js').then(({ audioProcessors }) => {
-            if (audioProcessors.processor && audioProcessors.source) {
-                audioProcessors.source.connect(audioProcessors.processor);
-            }
-        });
+        if (state.audioProcessors.processor && state.audioProcessors.source) {
+            state.audioProcessors.source.connect(state.audioProcessors.processor);
+        }
     } else {
         if (state.mediaRecorder && state.mediaRecorder.state === 'paused') {
             state.mediaRecorder.resume();
@@ -165,8 +165,12 @@ export function stopRecording() {
         state.mediaStream.getTracks().forEach(track => track.stop());
     }
 
-    if (state.audioContext) {
-        state.audioContext.close();
+    // 只断开音频处理器连接，不关闭 AudioContext（便于复用）
+    if (state.audioProcessors.source) {
+        state.audioProcessors.source.disconnect();
+    }
+    if (state.audioProcessors.processor) {
+        state.audioProcessors.processor.disconnect();
     }
 
     stopAudioVisualizer();
@@ -197,8 +201,12 @@ export function cancelRecording() {
         state.mediaStream.getTracks().forEach(track => track.stop());
     }
 
-    if (state.audioContext) {
-        state.audioContext.close();
+    // 只断开音频处理器连接，不关闭 AudioContext（便于复用）
+    if (state.audioProcessors.source) {
+        state.audioProcessors.source.disconnect();
+    }
+    if (state.audioProcessors.processor) {
+        state.audioProcessors.processor.disconnect();
     }
 
     stopAudioVisualizer();

@@ -116,7 +116,7 @@ async def query_transcription(task_id: str) -> dict:
                 transcription_result = {"text": output["text"]}
 
     return {
-        "success": True,
+        "success": task_status == "SUCCEEDED" and transcription_result is not None,
         "taskId": task_id,
         "status": task_status,
         "rawOutput": output,

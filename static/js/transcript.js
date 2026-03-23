@@ -63,26 +63,73 @@ export function appendTranscript(text) {
 }
 
 export function renderTranscript() {
-    dom.transcript.innerHTML = '';
+    const container = dom.transcript;
+    if (!container) return;
 
-    if (state.transcriptData.length === 0) {
+    const dataCount = state.transcriptData.length;
+
+    // 如果数据被清空，清除所有 DOM
+    if (dataCount === 0) {
+        container.innerHTML = '';
         dom.copyBtn.disabled = true;
         return;
     }
 
     if (state.displayMode === 'timestamp') {
-        state.transcriptData.forEach(item => {
-            const paragraph = document.createElement('div');
-            paragraph.className = 'transcript-paragraph';
-            paragraph.innerHTML = `<span class="timestamp">[${item.timestamp}]</span> ${escapeHtml(item.text)}`;
-            dom.transcript.appendChild(paragraph);
+        // timestamp 模式：每条数据一个 div
+        const existingCount = container.children.length;
+        
+        // 检查是否从 paragraph 模式切换过来（paragraph 模式只有1个子元素且有 paragraph-mode class）
+        const needRebuild = existingCount === 1 && container.firstChild?.classList?.contains('paragraph-mode');
+        
+        if (needRebuild) {
+            container.innerHTML = '';
+        }
+        
+        const currentExistingCount = container.children.length;
+        
+        // 移除多余的 DOM 节点（数据被删减时）
+        while (container.children.length > dataCount) {
+            container.removeChild(container.lastChild);
+        }
+
+        // 更新已有节点 + 添加新节点
+        state.transcriptData.forEach((item, index) => {
+            const expectedContent = `<span class="timestamp">[${item.timestamp}]</span> ${escapeHtml(item.text)}`;
+            
+            if (index < currentExistingCount && !needRebuild) {
+                // 更新已有节点的内容（如果变化了）
+                const existing = container.children[index];
+                if (existing && existing.innerHTML !== expectedContent) {
+                    existing.innerHTML = expectedContent;
+                }
+            } else {
+                // 创建新节点
+                const paragraph = document.createElement('div');
+                paragraph.className = 'transcript-paragraph';
+                paragraph.innerHTML = expectedContent;
+                container.appendChild(paragraph);
+            }
         });
     } else {
-        const paragraph = document.createElement('div');
-        paragraph.className = 'transcript-paragraph paragraph-mode';
+        // paragraph 模式：合并所有文本到一个 div
         const fullText = mergeTranscriptText(state.transcriptData);
-        paragraph.textContent = fullText;
-        dom.transcript.appendChild(paragraph);
+        
+        // 检查是否已有 paragraph-mode 元素
+        let paragraph = container.querySelector('.paragraph-mode');
+        
+        if (!paragraph) {
+            // 清空并创建新的 paragraph 元素
+            container.innerHTML = '';
+            paragraph = document.createElement('div');
+            paragraph.className = 'transcript-paragraph paragraph-mode';
+            container.appendChild(paragraph);
+        }
+        
+        // 只在内容变化时更新
+        if (paragraph.textContent !== fullText) {
+            paragraph.textContent = fullText;
+        }
     }
 
     dom.copyBtn.disabled = false;
@@ -168,9 +215,18 @@ export function clearTranscript() {
         dom.transcript.innerHTML = '';
         dom.interimText.textContent = '';
 
+        // 确保清理所有定时器
         if (state.transcriptionPollInterval) {
             clearInterval(state.transcriptionPollInterval);
             state.setTranscriptionPollInterval(null);
+        }
+        if (state.timerInterval) {
+            clearInterval(state.timerInterval);
+            state.setTimerInterval(null);
+        }
+        if (state.visualizationInterval) {
+            clearInterval(state.visualizationInterval);
+            state.setVisualizationInterval(null);
         }
 
         state.setRecordedBlob(null);

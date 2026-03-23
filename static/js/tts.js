@@ -2,7 +2,7 @@
  * TTS 前端逻辑模块
  */
 
-import { BASIC_VOICES } from './config.js';
+import { BASIC_VOICES, API_ENDPOINTS } from './config.js';
 import { showToast } from './ui.js';
 
 // 自定义音色缓存
@@ -73,7 +73,7 @@ async function startTTS() {
         btn.disabled = true;
         btn.textContent = '合成中...';
 
-        const endpoint = mode === 'basic' ? '/api/tts/basic-synthesis/' : '/api/tts/custom-voice-synthesis/';
+        const endpoint = mode === 'basic' ? API_ENDPOINTS.TTS_BASIC : API_ENDPOINTS.TTS_CUSTOM;
         const payload = mode === 'basic' ? { text, voice } : { text, voice_id: voice };
 
         const resp = await fetch(endpoint, {

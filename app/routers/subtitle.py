@@ -3,26 +3,29 @@
 import logging
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import Response
 
 from app.models import GenerateSrtRequest
 from app.services.srt_generator import generate_srt
+from app.utils import handle_exceptions
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["subtitle"])
 
 
 @router.post("/subtitle/generate-srt")
+@handle_exceptions("SRT 生成")
 async def generate_srt_file(request: GenerateSrtRequest):
-    """根据转写结果生成 SRT 字幕文件"""
-    try:
-        srt_content = generate_srt(request.transcription, text_lines=request.text_lines)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"[Subtitle] SRT 生成失败: {e}")
-        raise HTTPException(status_code=500, detail=f"SRT 生成失败: {str(e)}")
+    """根据转写结果生成 SRT 字幕文件
+    
+    Args:
+        request: 生成请求，包含 transcription(转写结果), text_lines(文本行), filename(文件名)
+    
+    Returns:
+        SRT 文件下载响应，带 UTF-8 BOM 确保 Windows 兼容
+    """
+    srt_content = generate_srt(request.transcription, text_lines=request.text_lines)
 
     filename = request.filename or "subtitle.srt"
     if not filename.endswith(".srt"):
@@ -42,20 +45,20 @@ async def generate_srt_file(request: GenerateSrtRequest):
         },
     )
 
+
 @router.post("/subtitle/preview")
+@handle_exceptions("SRT 预览")
 async def srt_preview(request: GenerateSrtRequest):
-    """根据转写结果生成 SRT 字幕文件"""
-    try:
-        srt_content = generate_srt(request.transcription, text_lines=request.text_lines)
-        return Response(
-            content=srt_content,
-            media_type="text/plain; charset=utf-8"
-        )
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        logger.error(f"[Subtitle] SRT 生成失败: {e}")
-        raise HTTPException(status_code=500, detail=f"SRT 生成失败: {str(e)}")
-
-
+    """根据转写结果预览 SRT 字幕内容
     
+    Args:
+        request: 生成请求，包含 transcription(转写结果), text_lines(文本行)
+    
+    Returns:
+        SRT 格式的纯文本响应
+    """
+    srt_content = generate_srt(request.transcription, text_lines=request.text_lines)
+    return Response(
+        content=srt_content,
+        media_type="text/plain; charset=utf-8"
+    )

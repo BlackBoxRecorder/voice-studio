@@ -1,6 +1,7 @@
 """ASR 路由 - 文件转写 REST API"""
 
 import os
+import asyncio
 import logging
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from app.config import (
 )
 from app.models import AudioToTextRequest
 from app.services.file_transcription import submit_transcription, query_transcription
+from app.utils import handle_exceptions
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["asr"])
@@ -31,7 +33,11 @@ dashscope.api_key = DASHSCOPE_API_KEY
 
 @router.get("/health")
 async def health_check():
-    """健康检查"""
+    """健康检查
+    
+    Returns:
+        包含 status, service, models 的 JSON 响应
+    """
     return {
         "status": "ok",
         "service": "dash-audio",
@@ -41,7 +47,11 @@ async def health_check():
 
 @router.get("/models")
 async def get_models():
-    """获取可用模型列表"""
+    """获取可用模型列表
+    
+    Returns:
+        包含 realtime(实时模型) 和 fileTranscription(录音文件模型) 的 JSON 响应
+    """
     return {
         "realtime": [
             {
@@ -101,84 +111,110 @@ async def get_models():
 
 
 @router.post("/asr/audio-to-text/")
-def audio_to_text(request: AudioToTextRequest):
-    """录音文件转文字 - 接受音频 URL（同步 DashScope SDK 方式）"""
-    try:
-        transcribe_response = Transcription.async_call(
-            model="fun-asr", file_urls=[request.audio_url]
+@handle_exceptions("ASR processing")
+async def audio_to_text(request: AudioToTextRequest):
+    """录音文件转文字 - 接受音频 URL（异步 DashScope SDK 方式）
+    
+    Args:
+        request: 转写请求，包含 audio_url(音频URL)
+    
+    Returns:
+        包含 status, task_id, task_status, result 的 JSON 响应
+    """
+    transcribe_response = Transcription.async_call(
+        model="fun-asr", file_urls=[request.audio_url]
+    )
+
+    # 超时控制：最多轮询 60 次，每次等待 2 秒
+    max_retries = 60
+    retry_count = 0
+    while retry_count < max_retries:
+        if transcribe_response.output.task_status in ("SUCCEEDED", "FAILED"):
+            break
+        await asyncio.sleep(2)
+        transcribe_response = Transcription.fetch(
+            task=transcribe_response.output.task_id
+        )
+        retry_count += 1
+
+    if retry_count >= max_retries:
+        return JSONResponse(
+            content={
+                "status": "failed",
+                "error": "Transcription timeout: exceeded maximum polling attempts",
+            }
         )
 
-        while True:
-            if transcribe_response.output.task_status in ("SUCCEEDED", "FAILED"):
-                break
-            transcribe_response = Transcription.fetch(
-                task=transcribe_response.output.task_id
-            )
+    if transcribe_response.status_code == HTTPStatus.OK:
+        results = transcribe_response.output.results
+        # 下载转录结果
+        for item in results:
+            if (
+                item.get("subtask_status") == "SUCCEEDED"
+                and "transcription_url" in item
+            ):
+                try:
+                    async with httpx.AsyncClient() as client:
+                        resp = await client.get(item["transcription_url"])
+                        if resp.status_code == 200:
+                            item["transcription_data"] = resp.json()
+                except Exception as e:
+                    logger.error(f"Failed to download transcription: {e}", exc_info=True)
 
-        if transcribe_response.status_code == HTTPStatus.OK:
-            results = transcribe_response.output.results
-            # 下载转录结果
-            import httpx as httpx_sync
-
-            for item in results:
-                if (
-                    item.get("subtask_status") == "SUCCEEDED"
-                    and "transcription_url" in item
-                ):
-                    try:
-                        with httpx_sync.Client() as client:
-                            resp = client.get(item["transcription_url"])
-                            if resp.status_code == 200:
-                                item["transcription_data"] = resp.json()
-                    except Exception as e:
-                        logger.error(f"Failed to download transcription: {e}")
-
-            return JSONResponse(
-                content={
-                    "status": "success",
-                    "task_id": transcribe_response.output.task_id,
-                    "task_status": transcribe_response.output.task_status,
-                    "result": results,
-                }
-            )
-        else:
-            return JSONResponse(
-                content={
-                    "status": "failed",
-                    "error": f"Transcription failed with status code: {transcribe_response.status_code}",
-                }
-            )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"ASR processing failed: {str(e)}")
+        return JSONResponse(
+            content={
+                "status": "success",
+                "task_id": transcribe_response.output.task_id,
+                "task_status": transcribe_response.output.task_status,
+                "result": results,
+            }
+        )
+    else:
+        return JSONResponse(
+            content={
+                "status": "failed",
+                "error": f"Transcription failed with status code: {transcribe_response.status_code}",
+            }
+        )
 
 
 @router.post("/transcription/submit")
+@handle_exceptions("提交转写任务")
 async def transcription_submit(
     audio: UploadFile = File(...),
     model: str = Form("qwen3-asr-flash-filetrans"),
 ):
-    """提交文件转写任务（上传音频文件 + 模型）"""
-    try:
-        if model not in FILE_TRANSCRIPTION_MODELS:
-            raise HTTPException(status_code=400, detail=f"不支持的模型: {model}")
+    """提交文件转写任务（上传音频文件 + 模型）
+    
+    Args:
+        audio: 音频文件
+        model: ASR 模型名称，默认为 qwen3-asr-flash-filetrans
+    
+    Returns:
+        包含 taskId 和 status 的 JSON 响应
+    
+    Raises:
+        HTTPException: 不支持的模型时返回 400
+    """
+    if model not in FILE_TRANSCRIPTION_MODELS:
+        raise HTTPException(status_code=400, detail=f"不支持的模型: {model}")
 
-        audio_data = await audio.read()
-        mime_type = audio.content_type or "audio/wav"
-        result = await submit_transcription(audio_data, model, mime_type)
-        return JSONResponse(content=result)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except RuntimeError as e:
-        raise HTTPException(status_code=500, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"提交转写任务失败: {str(e)}")
+    audio_data = await audio.read()
+    mime_type = audio.content_type or "audio/wav"
+    result = await submit_transcription(audio_data, model, mime_type)
+    return JSONResponse(content=result)
 
 
 @router.get("/transcription/query/{task_id}")
+@handle_exceptions("查询任务状态")
 async def transcription_query(task_id: str):
-    """查询转写任务状态"""
-    try:
-        result = await query_transcription(task_id)
-        return JSONResponse(content=result)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"查询任务状态失败: {str(e)}")
+    """查询转写任务状态
+    
+    Args:
+        task_id: 任务ID
+    
+    Returns:
+        包含 taskId, status, result 的 JSON 响应
+    """
+    result = await query_transcription(task_id)
+    return JSONResponse(content=result)

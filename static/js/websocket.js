@@ -7,7 +7,20 @@ import * as dom from './dom.js';
 import { showToast, scrollToBottom, updateStats } from './ui.js';
 import { appendTranscript } from './transcript.js';
 
+export function closeWebSocket() {
+    const ws = state.ws;
+    if (ws) {
+        ws.onclose = null;  // 移除自动重连的 onclose handler
+        ws.onerror = null;
+        ws.onmessage = null;
+        ws.close();
+        state.setWs(null);
+    }
+}
+
 export function connectWebSocket() {
+    closeWebSocket();  // 先关闭旧连接
+    
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws/asr`;
 

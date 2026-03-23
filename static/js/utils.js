@@ -108,3 +108,82 @@ export function isSimilarText(text1, text2) {
     }
     return false;
 }
+
+/**
+ * 为文件上传区域设置拖拽事件处理
+ * @param {HTMLElement} dropZone - 拖拽区域元素
+ * @param {HTMLInputElement} fileInput - 文件输入元素
+ * @param {Function} onFileSelected - 文件选择回调
+ * @param {string} activeClass - 拖拽激活时的 CSS 类名 (默认 'border-primary-400')
+ */
+export function setupDragAndDrop(dropZone, fileInput, onFileSelected, activeClass = 'border-primary-400') {
+    if (!dropZone || !fileInput) return;
+    
+    dropZone.addEventListener('click', () => fileInput.click());
+    
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add(activeClass);
+    });
+    
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove(activeClass);
+    });
+    
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove(activeClass);
+        if (e.dataTransfer.files.length > 0) {
+            onFileSelected(e.dataTransfer.files[0]);
+        }
+    });
+    
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            onFileSelected(e.target.files[0]);
+        }
+    });
+}
+
+/**
+ * 创建轮询任务
+ * @param {Object} options
+ * @param {Function} options.queryFn - 查询函数，返回 Promise<{status, data}>
+ * @param {Function} options.onSuccess - 成功回调
+ * @param {Function} options.onFailed - 失败回调
+ * @param {Function} options.onTimeout - 超时回调
+ * @param {Function} [options.onProgress] - 进度回调
+ * @param {number} [options.interval=2000] - 轮询间隔 ms
+ * @param {number} [options.maxPolls=300] - 最大轮询次数
+ * @returns {number} interval ID
+ */
+export function createPollingTask({ queryFn, onSuccess, onFailed, onTimeout, onProgress, interval = 2000, maxPolls = 300 }) {
+    let pollCount = 0;
+    
+    const intervalId = setInterval(async () => {
+        pollCount++;
+        if (pollCount > maxPolls) {
+            clearInterval(intervalId);
+            onTimeout();
+            return;
+        }
+        
+        try {
+            const result = await queryFn();
+            if (result.status === 'SUCCEEDED') {
+                clearInterval(intervalId);
+                onSuccess(result);
+            } else if (result.status === 'FAILED' || result.status === 'UNKNOWN') {
+                clearInterval(intervalId);
+                onFailed(result);
+            } else if (onProgress) {
+                onProgress(pollCount, maxPolls);
+            }
+        } catch (error) {
+            console.error('轮询查询失败:', error);
+            // 继续轮询，不因单次查询失败中断
+        }
+    }, interval);
+    
+    return intervalId;
+}

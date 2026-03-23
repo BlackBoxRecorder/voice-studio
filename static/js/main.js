@@ -61,6 +61,16 @@ function initModeSelector() {
 }
 
 function switchRecognitionMode(mode) {
+    // 清理当前模式的资源
+    if (state.isRecording) {
+        stopRecording();
+    }
+    // 清理轮询定时器
+    if (state.transcriptionPollInterval) {
+        clearInterval(state.transcriptionPollInterval);
+        state.setTranscriptionPollInterval(null);
+    }
+    
     state.setRecognitionMode(mode);
 
     if (mode === 'realtime') {
