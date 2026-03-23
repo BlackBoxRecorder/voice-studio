@@ -41,3 +41,21 @@ async def generate_srt_file(request: GenerateSrtRequest):
             "Content-Disposition": f"attachment; filename*=UTF-8''{encoded_filename}",
         },
     )
+
+@router.post("/subtitle/preview")
+async def srt_preview(request: GenerateSrtRequest):
+    """根据转写结果生成 SRT 字幕文件"""
+    try:
+        srt_content = generate_srt(request.transcription, text_lines=request.text_lines)
+        return Response(
+            content=srt_content,
+            media_type="text/plain; charset=utf-8"
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"[Subtitle] SRT 生成失败: {e}")
+        raise HTTPException(status_code=500, detail=f"SRT 生成失败: {str(e)}")
+
+
+    

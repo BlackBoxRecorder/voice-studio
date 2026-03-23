@@ -293,10 +293,33 @@ function startSubtitlePolling(taskId, model) {
 
                 if (result.transcription) {
                     subtitleTranscription = result.transcription;
-                    statusText.textContent = '识别完成';
-                    statusIndicator.className = 'status-indicator success';
-                    showToast('识别完成，字幕已生成');
-                    renderSubtitlePreview(result.transcription);
+                    statusText.textContent = '正在生成字幕预览...';
+                    // 调用后端生成预览数据
+                    try {
+                        const previewResponse = await fetch('/api/subtitle/preview', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                transcription: subtitleTranscription,
+                                text_lines: textLines,
+                                return_preview: true
+                            })
+                        });
+                        if (previewResponse.ok) {
+                            const previewData = await previewResponse.text();
+                            renderSubtitlePreview(previewData);
+                            statusText.textContent = '识别完成';
+                            statusIndicator.className = 'status-indicator success';
+                            showToast('识别完成，字幕已生成');
+                        } else {
+                            throw new Error('预览生成失败');
+                        }
+                    } catch (err) {
+                        statusText.textContent = '预览生成失败';
+                        statusIndicator.className = 'status-indicator error';
+                        console.error('[Subtitle] Preview generation failed:', err);
+                        showToast('字幕预览生成失败: ' + err.message);
+                    }
                 } else {
                     statusText.textContent = '识别完成，但结果为空';
                     statusIndicator.className = 'status-indicator error';
@@ -329,125 +352,71 @@ function resetSubmitBtn() {
     submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
 }
 
-function renderSubtitlePreview(transcription) {
+function renderSubtitlePreview(segments) {
     const resultDiv = document.getElementById('subtitleResult');
     const previewDiv = document.getElementById('subtitlePreview');
     const countSpan = document.getElementById('subtitleCount');
 
-    // 从 transcription 中提取带时间戳的片段用于预览
-    const segments = extractSegmentsForPreview(transcription);
-
-    if (segments.length === 0) {
+    if (!segments) {
         previewDiv.innerHTML = '<div class="text-gray-400 text-sm">无法解析字幕内容</div>';
         countSpan.textContent = '';
         resultDiv.classList.remove('hidden');
         return;
     }
 
-    countSpan.textContent = `(${segments.length} 条)`;
+    // 解析 SRT 格式字符串
+    const lines = segments.trim().split('\n');
+    const subtitleBlocks = [];
+    let currentBlock = {};
 
-    previewDiv.innerHTML = segments.map((seg, i) => `
-        <div class="flex gap-3 py-1.5 ${i > 0 ? 'border-t border-gray-50' : ''}">
-            <span class="text-xs text-gray-400 font-mono whitespace-nowrap mt-0.5">${seg.timestamp}</span>
-            <span class="text-sm text-gray-700">${escapeHtml(seg.text)}</span>
-        </div>
-    `).join('');
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+
+        if (line === '') {
+            // 空行表示一个字幕块结束
+            if (currentBlock.index && currentBlock.time && currentBlock.text) {
+                subtitleBlocks.push(currentBlock);
+            }
+            currentBlock = {};
+        } else if (!currentBlock.index) {
+            // 第一行是序号
+            currentBlock.index = line;
+        } else if (!currentBlock.time) {
+            // 第二行是时间
+            currentBlock.time = line;
+        } else {
+            // 第三行及以后是字幕文本
+            if (!currentBlock.text) {
+                currentBlock.text = line;
+            } else {
+                currentBlock.text += '<br>' + line;
+            }
+        }
+    }
+
+    // 添加最后一个块
+    if (currentBlock.index && currentBlock.time && currentBlock.text) {
+        subtitleBlocks.push(currentBlock);
+    }
+
+    // 生成 HTML
+    let html = '';
+    subtitleBlocks.forEach(block => {
+        html += `
+            <div class="subtitle-item mb-4 p-3 bg-gray-50 rounded border border-gray-200">
+                <div class="subtitle-index text-blue-600 font-bold text-sm mb-1">${block.index}</div>
+                <div class="subtitle-time text-gray-500 text-xs mb-2 font-mono">${block.time}</div>
+                <div class="subtitle-text text-gray-800 text-sm leading-relaxed">${block.text}</div>
+            </div>
+        `;
+    });
+
+    countSpan.textContent = `共 ${subtitleBlocks.length} 条字幕`;
+    previewDiv.innerHTML = html || '<div class="text-gray-400 text-sm">无法解析字幕内容</div>';
 
     resultDiv.classList.remove('hidden');
 }
 
-function extractSegmentsForPreview(transcription) {
-    const segments = [];
-
-    if (!transcription) return segments;
-
-    // 格式 1: transcripts 数组
-    if (transcription.transcripts && Array.isArray(transcription.transcripts)) {
-        for (const transcript of transcription.transcripts) {
-            if (transcript.sentences && Array.isArray(transcript.sentences)) {
-                for (const s of transcript.sentences) {
-                    const text = (s.text || '').trim();
-                    if (text) {
-                        segments.push({ timestamp: formatMs(s.begin_time || 0), text });
-                    }
-                }
-            } else if (transcript.text) {
-                const text = transcript.text.trim();
-                if (text) {
-                    segments.push({ timestamp: formatMs(transcript.begin_time || 0), text });
-                }
-            }
-        }
-        if (segments.length > 0) return segments;
-    }
-
-    // 格式 2: sentences 数组
-    if (transcription.sentences && Array.isArray(transcription.sentences)) {
-        for (const s of transcription.sentences) {
-            const text = (s.text || s.content || '').trim();
-            if (text) {
-                segments.push({ timestamp: formatMs(s.begin_time || s.start_time || 0), text });
-            }
-        }
-        if (segments.length > 0) return segments;
-    }
-
-    // 格式 3: results 数组
-    if (transcription.results && Array.isArray(transcription.results)) {
-        for (const r of transcription.results) {
-            const text = (r.text || r.transcript || r.content || '').trim();
-            if (text) {
-                segments.push({ timestamp: formatMs(r.begin_time || r.start_time || 0), text });
-            }
-        }
-        if (segments.length > 0) return segments;
-    }
-
-    // 格式 4: output 嵌套
-    if (transcription.output) {
-        const output = transcription.output;
-        if (output.sentences && Array.isArray(output.sentences)) {
-            for (const s of output.sentences) {
-                const text = (s.text || s.content || '').trim();
-                if (text) {
-                    segments.push({ timestamp: formatMs(s.begin_time || s.start_time || 0), text });
-                }
-            }
-            if (segments.length > 0) return segments;
-        }
-        if (output.text) {
-            segments.push({ timestamp: '00:00:00', text: output.text.trim() });
-            return segments;
-        }
-    }
-
-    // 格式 5: 简单文本
-    if (typeof transcription.text === 'string' && transcription.text.trim()) {
-        segments.push({ timestamp: '00:00:00', text: transcription.text.trim() });
-        return segments;
-    }
-
-    // 格式 6: 纯字符串
-    if (typeof transcription === 'string' && transcription.trim()) {
-        segments.push({ timestamp: '00:00:00', text: transcription.trim() });
-    }
-
-    return segments;
-}
-
-function formatMs(ms) {
-    const totalSeconds = Math.floor(ms / 1000);
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
-
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
 
 async function downloadSrt() {
     if (!subtitleTranscription) {
