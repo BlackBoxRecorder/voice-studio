@@ -1,0 +1,139 @@
+import { useState, useRef, useCallback } from 'preact/hooks';
+import { useAppContext } from '../../context/AppContext';
+import { alignSubtitle } from '../../services/subtitle';
+import { AudioUploader } from './AudioUploader';
+import { TextUploader } from './TextUploader';
+import { SubtitlePreview } from './SubtitlePreview';
+
+export function SubtitlePage() {
+  const { toast } = useAppContext();
+
+  const [textLines, setTextLines] = useState<string[]>([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [statusText, setStatusText] = useState('');
+  const [statusClass, setStatusClass] = useState('');
+  const [srtContent, setSrtContent] = useState<string | null>(null);
+  const audioFileRef = useRef<File | null>(null);
+
+  const handleAudioSelected = useCallback((file: File | null) => {
+    audioFileRef.current = file;
+  }, []);
+
+  const handleTextLoaded = useCallback((lines: string[]) => {
+    setTextLines(lines);
+  }, []);
+
+  const handleAlign = async () => {
+    if (!audioFileRef.current) {
+      toast.show('请先选择音频文件');
+      return;
+    }
+    if (textLines.length === 0) {
+      toast.show('请先上传文案文本文件');
+      return;
+    }
+
+    setIsProcessing(true);
+    setSrtContent(null);
+    setStatusClass('status-indicator processing');
+    setStatusText('正在使用 AI 强制对齐，获取精确时间戳...');
+
+    const startTime = Date.now();
+    const progressInterval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      setStatusText(`正在使用 AI 强制对齐... (${elapsed}s)`);
+    }, 1000);
+
+    try {
+      const result = await alignSubtitle(audioFileRef.current, textLines);
+      if (result.success && result.srt_content) {
+        setSrtContent(result.srt_content);
+        setStatusText('AI 强制对齐完成 ✓');
+        setStatusClass('status-indicator success');
+        toast.show('字幕对齐完成');
+      } else {
+        throw new Error(result.error || '对齐失败，未返回有效结果');
+      }
+    } catch (err) {
+      console.error('[Subtitle Align] 对齐失败:', err);
+      setStatusText('对齐失败');
+      setStatusClass('status-indicator error');
+      toast.show('对齐失败: ' + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      clearInterval(progressInterval);
+      setIsProcessing(false);
+    }
+  };
+
+  const handleDownload = () => {
+    if (!srtContent) {
+      toast.show('没有可下载的字幕数据，请先执行对齐');
+      return;
+    }
+
+    let filename = 'subtitle.srt';
+    if (audioFileRef.current) {
+      const baseName = audioFileRef.current.name.replace(/\.[^/.]+$/, '');
+      filename = baseName + '.srt';
+    }
+
+    // UTF-8 BOM for Windows compatibility
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf]);
+    const blob = new Blob([bom, srtContent], {
+      type: 'text/plain;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.show('SRT 文件已下载');
+  };
+
+  return (
+    <div class="flex-grow space-y-5">
+      <AudioUploader onFileSelected={handleAudioSelected} />
+      <TextUploader onTextLoaded={handleTextLoaded} />
+
+      {/* 操作区 */}
+      <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-3">
+        <div class="flex items-center gap-4">
+          <button
+            onClick={handleAlign}
+            disabled={isProcessing}
+            class="bg-primary-600 hover:bg-primary-700 text-white px-8 py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <svg
+              class="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"
+              />
+            </svg>
+            开始对齐
+          </button>
+          <div class="flex items-center gap-2">
+            {statusText && (
+              <div class={statusClass} />
+            )}
+            <span class="text-xs text-gray-500">{statusText}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 结果区 */}
+      {srtContent && (
+        <SubtitlePreview srtContent={srtContent} onDownload={handleDownload} />
+      )}
+    </div>
+  );
+}

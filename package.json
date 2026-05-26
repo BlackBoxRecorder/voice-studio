@@ -1,0 +1,16 @@
+{
+  "name": "voice-studio-frontend",
+  "private": true,
+  "scripts": {
+    "dev": "node frontend/build.js --watch",
+    "build": "node frontend/build.js",
+    "typecheck": "npx tsc --noEmit --project frontend/tsconfig.json"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "preact": "^10.25.0"
+  }
+}

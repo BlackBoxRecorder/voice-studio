@@ -51,5 +51,9 @@ files/*.txt
 # Logs
 *.log
 
+# Node
+node_modules/
+static/dist/
+
 # Qoder
 .qoder/
