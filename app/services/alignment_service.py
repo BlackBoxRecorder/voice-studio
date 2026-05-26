@@ -271,7 +271,7 @@ def _words_to_segments(words: list[dict]) -> list[dict[str, Any]]:
     if not words:
         return []
 
-    # 按最大间隔 500ms 分组
+    # 按最大间隔 500ms 分组，就是，如果两个 word之间的时间间隔大于此值，就认为是新的一句
     MAX_GAP_S = 0.5
     groups: list[list[dict]] = []
     current_group: list[dict] = []

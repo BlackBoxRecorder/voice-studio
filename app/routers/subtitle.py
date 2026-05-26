@@ -99,19 +99,18 @@ async def subtitle_align(
                 "强制对齐API调用失败，请检查 API_KEY_302AI 配置或网络连接"
             )
 
-        # 提取对齐片段
-        segments = extract_segments(alignment_result)
-
-        # 当 API 返回的片段数远少于文本行数（如只有 1 段覆盖整个音频），
-        # 利用词级时间戳 + 用户提交的文本行重新分段
-        if segments and len(segments) < len(lines):
-            words = alignment_result.get("words", [])
-            if words and len(words) >= len(lines):
-                logger.info(
-                    f"[Subtitle] 片段数({len(segments)})少于文本行数({len(lines)})，"
-                    f"切换为词级时间戳 + 文本行分段模式"
-                )
-                segments = segment_by_lines(lines, words)
+        # 当用户提供了文本行且 API 返回了词级时间戳时，
+        # 优先使用词级时间戳 + 用户文本行进行精确分段；
+        # 否则使用 API 返回的片段
+        words = alignment_result.get("words", [])
+        if lines and words:
+            logger.info(
+                f"[Subtitle] 使用词级时间戳 + 用户文本行进行精确分段，"
+                f"lines={len(lines)}, words={len(words)}"
+            )
+            segments = segment_by_lines(lines, words)
+        else:
+            segments = extract_segments(alignment_result)
 
         if not segments:
             return _error_response("对齐结果中无有效片段")
@@ -132,7 +131,5 @@ async def subtitle_align(
             ).model_dump()
         )
     except Exception:
-        logger.error(
-            f"[Subtitle] 对齐过程异常:\n{traceback.format_exc()}"
-        )
+        logger.error(f"[Subtitle] 对齐过程异常:\n{traceback.format_exc()}")
         return _error_response("对齐过程发生内部错误，请稍后重试")
