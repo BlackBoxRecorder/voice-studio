@@ -29,7 +29,9 @@ class BasicSynthesisRequest(BaseModel):
     model: str = "cosyvoice-v3-flash"
 
 
-class GenerateSrtRequest(BaseModel):
-    transcription: dict
-    filename: str = "subtitle.srt"
-    text_lines: list[str] | None = None
+class AlignSrtResponse(BaseModel):
+    """对齐字幕生成响应"""
+    success: bool
+    srt_content: str | None = None
+    segments: list[dict] | None = None
+    error: str | None = None

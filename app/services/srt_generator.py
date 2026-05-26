@@ -1,68 +1,10 @@
-"""SRT 字幕生成服务 - 将 DashScope 转写结果转为标准 SRT 格式"""
+"""SRT 字幕生成服务 - 从 302.AI 对齐片段生成标准 SRT 格式"""
 
 import logging
-from typing import Any
 
-from app.config import (
-    SRT_ALIGNMENT_THRESHOLD,
-    SRT_FALLBACK_DURATION_MS,
-    SRT_CHAR_DURATION_ESTIMATE_MS,
-)
+from app.config import SRT_FALLBACK_DURATION_MS
 
 logger = logging.getLogger(__name__)
-
-
-def _is_content_char(c: str) -> bool:
-    """判断字符是否为有效内容字符（字母、数字、中文等）"""
-    return c.isalnum() or '\u4e00' <= c <= '\u9fff'
-
-
-def generate_srt(transcription: Any, text_lines: list[str] | None = None) -> str:
-    """将转写结果生成 SRT 格式字符串。
-
-    当提供 text_lines 时，利用 ASR 词级时间戳将每行文案对齐到准确时间范围。
-    否则直接使用 ASR 句级时间戳生成字幕。
-    """
-    if text_lines:
-        # 过滤空行
-        lines = [line.strip() for line in text_lines if line.strip()]
-        if lines:
-            segments = _generate_aligned_segments(transcription, lines)
-            if segments:
-                logger.info("[SRT] 文本对齐成功")
-                return _segments_to_srt(segments)
-            logger.warning("[SRT] 文本对齐失败，尝试使用句级时间戳 fallback")
-
-    # fallback: 使用句级时间戳生成
-    fallback_segments = _generate_sentence_segments(transcription)
-    if fallback_segments:
-        logger.info("[SRT] 使用句级时间戳生成字幕")
-        return _segments_to_srt(fallback_segments)
-
-    logger.warning("[SRT] 无法生成字幕，返回空字符串")
-    return ""
-
-
-def _generate_sentence_segments(transcription: Any) -> list[dict]:
-    """使用句级时间戳直接生成字幕片段（fallback 方式）"""
-    sentences = _extract_sentences_raw(transcription)
-    if not sentences:
-        return []
-
-    segments = []
-    for sentence in sentences:
-        text = sentence.get("text") or ""
-        if not text.strip():
-            continue
-        begin = int(sentence.get("begin_time") or sentence.get("start_time") or 0)
-        end = int(sentence.get("end_time") or begin + SRT_FALLBACK_DURATION_MS)
-        segments.append({
-            "begin_time": begin,
-            "end_time": end,
-            "text": text.strip(),
-        })
-    return segments
-
 
 
 def _segments_to_srt(segments: list[dict]) -> str:
@@ -78,184 +20,24 @@ def _segments_to_srt(segments: list[dict]) -> str:
     return "\n".join(lines)
 
 
-# ============================================================
-# 文本对齐生成路径
-# ============================================================
+def generate_srt_from_alignment(segments: list[dict]) -> str:
+    """从强制对齐片段列表生成 SRT 字幕字符串。
 
+    这是对齐路径的专用方法，时间戳来自强制对齐引擎，精度高。
+    仅做基本的后处理校验（单调性、合理性）。
 
-def _generate_aligned_segments(
-    transcription: Any, text_lines: list[str]
-) -> list[dict] | None:
-    """利用 ASR 时间戳将用户文本行对齐到准确的时间范围。"""
-    char_timeline = _build_char_timeline(transcription)
-    if not char_timeline:
-        return None
+    Args:
+        segments: 对齐片段列表，每项含 begin_time(int ms), end_time(int ms), text(str)
 
-    segments = _align_lines_to_timeline(char_timeline, text_lines)
+    Returns:
+        标准 SRT 格式字符串
+    """
     if not segments:
-        return None
+        logger.warning("[SRT] 对齐片段为空")
+        return ""
 
-    return segments
-
-
-def _build_char_timeline(transcription: Any) -> list[dict]:
-    """从转写结果构建字符级时间线。
-
-    返回 [{"char": "最", "time": 320}, {"char": "近", "time": 440}, ...]
-    优先使用 words 数组（词级时间戳），降级使用 sentence 级插值。
-    """
-    sentences = _extract_sentences_raw(transcription)
-    if not sentences:
-        return []
-
-    timeline = []
-    for sentence in sentences:
-        words = sentence.get("words")
-        if words and isinstance(words, list) and len(words) > 0:
-            # 使用词级时间戳
-            for word in words:
-                word_text = word.get("text") or ""
-                word_begin = int(word.get("begin_time") or 0)
-                word_end = int(word.get("end_time") or word_begin)
-                _interpolate_chars(timeline, word_text, word_begin, word_end)
-        else:
-            # 降级：用句级时间戳插值
-            text = sentence.get("text") or ""
-            begin = int(sentence.get("begin_time") or sentence.get("start_time") or 0)
-            end = int(sentence.get("end_time") or begin)
-            _interpolate_chars(timeline, text, begin, end)
-
-    return timeline
-
-
-def _interpolate_chars(
-    timeline: list[dict], text: str, begin_time: int, end_time: int
-) -> None:
-    """将文本的每个字符按时间均匀分配到时间线中。"""
-    if not text:
-        return
-    duration = end_time - begin_time
-    for i, char in enumerate(text):
-        if len(text) > 1:
-            t = begin_time + int(duration * i / (len(text) - 1))
-        else:
-            t = begin_time
-        timeline.append({"char": char, "time": t})
-
-
-def _extract_sentences_raw(transcription: Any) -> list[dict]:
-    """从转写结果中提取原始 sentence 对象（保留 words 数组）。
-
-    按格式优先级提取，返回 sentence dict 列表。
-    """
-    if not transcription or not isinstance(transcription, dict):
-        return []
-
-    # 格式 1: transcripts[].sentences[]
-    if isinstance(transcription.get("transcripts"), list):
-        sentences = []
-        for transcript in transcription["transcripts"]:
-            if isinstance(transcript.get("sentences"), list):
-                sentences.extend(transcript["sentences"])
-        if sentences:
-            return sentences
-
-    # 格式 2: sentences[]
-    if isinstance(transcription.get("sentences"), list):
-        return transcription["sentences"]
-
-    # 格式 3: results[]
-    if isinstance(transcription.get("results"), list):
-        return transcription["results"]
-
-    # 格式 4: output.sentences[]
-    if isinstance(transcription.get("output"), dict):
-        output = transcription["output"]
-        if isinstance(output.get("sentences"), list):
-            return output["sentences"]
-
-    return []
-
-
-def _align_lines_to_timeline(
-    char_timeline: list[dict], text_lines: list[str]
-) -> list[dict]:
-    """将用户文本行顺序对齐到字符时间线。
-
-    使用顺序贪心匹配：维护 cursor 指向时间线位置，
-    对每行文本从 cursor 开始逐字符匹配。
-    """
-    # 构建归一化时间线
-    norm_entries = []  # [{"idx": int, "char": str}]
-    for i, entry in enumerate(char_timeline):
-        c = entry["char"]
-        if _is_content_char(c):
-            norm_entries.append({"idx": i, "char": c.lower() if c.isascii() else c})
-
-    if not norm_entries:
-        return []
-
-    cursor = 0  # 在 norm_entries 中的位置
-    segments = []
-    total_audio_begin = char_timeline[0]["time"]
-    total_audio_end = char_timeline[-1]["time"]
-
-    for line in text_lines:
-        # 归一化用户文本行
-        norm_line = [(c.lower() if c.isascii() else c) for c in line if _is_content_char(c)]
-        if not norm_line:
-            continue
-
-        # 从 cursor 开始顺序匹配
-        match_start_idx = None  # 原始 char_timeline 中的 index
-        match_end_idx = None
-        line_pos = 0
-        scan = cursor
-
-        while scan < len(norm_entries) and line_pos < len(norm_line):
-            if norm_entries[scan]["char"] == norm_line[line_pos]:
-                if match_start_idx is None:
-                    match_start_idx = norm_entries[scan]["idx"]
-                match_end_idx = norm_entries[scan]["idx"]
-                line_pos += 1
-            scan += 1
-
-        # 计算匹配率
-        match_ratio = line_pos / len(norm_line) if norm_line else 0
-
-        # 根据文本长度动态调整阈值
-        norm_line_len = len(norm_line)
-        if norm_line_len <= 2:
-            threshold = 1.0
-        elif norm_line_len <= 5:
-            threshold = 0.8
-        else:
-            threshold = SRT_ALIGNMENT_THRESHOLD
-
-        if match_start_idx is not None and match_ratio >= threshold:
-            begin_time = char_timeline[match_start_idx]["time"]
-            # end_time 使用匹配到的最后一个字符的下一个字符时间，或最后字符时间 + 缓冲
-            if match_end_idx + 1 < len(char_timeline):
-                end_time = char_timeline[match_end_idx + 1]["time"]
-            else:
-                end_time = char_timeline[match_end_idx]["time"] + 500
-
-            segments.append({
-                "begin_time": begin_time,
-                "end_time": end_time,
-                "text": line.strip(),
-            })
-            cursor = scan  # 推进 cursor
-        else:
-            # 匹配失败：使用前一段 end_time 作为起点
-            prev_end = segments[-1]["end_time"] if segments else total_audio_begin
-            duration = max(SRT_FALLBACK_DURATION_MS, len(line) * SRT_CHAR_DURATION_ESTIMATE_MS)
-            segments.append({
-                "begin_time": prev_end,
-                "end_time": prev_end + duration,
-                "text": line.strip(),
-            })
-            # 不推进 cursor，让后续行继续尝试匹配
+    # 创建副本避免修改原始数据
+    segments = [dict(seg) for seg in segments]
 
     # 后处理：确保时间单调递增且 end > begin
     for i, seg in enumerate(segments):
@@ -266,11 +48,7 @@ def _align_lines_to_timeline(
             if seg["end_time"] <= seg["begin_time"]:
                 seg["end_time"] = seg["begin_time"] + SRT_FALLBACK_DURATION_MS
 
-    # 最后一段的 end_time 不超过音频总时长（加缓冲）
-    if segments and segments[-1]["end_time"] > total_audio_end + SRT_FALLBACK_DURATION_MS:
-        segments[-1]["end_time"] = total_audio_end + 1000
-
-    return segments
+    return _segments_to_srt(segments)
 
 
 def _format_srt_timestamp(ms: int) -> str:

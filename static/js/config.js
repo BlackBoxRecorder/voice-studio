@@ -16,8 +16,7 @@ export const WS_RECONNECT_DELAY = 3000;  // ms
 export const API_ENDPOINTS = {
     TRANSCRIPTION_SUBMIT: '/api/transcription/submit',
     TRANSCRIPTION_QUERY: '/api/transcription/query',
-    SUBTITLE_GENERATE: '/api/subtitle/generate-srt',
-    SUBTITLE_PREVIEW: '/api/subtitle/preview',
+    SUBTITLE_ALIGN: '/api/subtitle/align',
     UPLOAD: '/api/upload/',
     TTS_BASIC: '/api/tts/basic-synthesis/',
     TTS_CUSTOM: '/api/tts/custom-voice-synthesis/',

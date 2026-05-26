@@ -1,30 +1,22 @@
 /**
- * 字幕生成前端逻辑模块
+ * 字幕对齐前端逻辑模块
+ * 使用 302.AI 强制对齐 API，将音频与文案文本对齐生成精确时间戳的字幕
  */
 
 import { showToast } from './ui.js';
-import { setupDragAndDrop, createPollingTask } from './utils.js';
-import { MAX_FILE_SIZE, POLL_INTERVAL, MAX_POLL_COUNT, API_ENDPOINTS } from './config.js';
+import { setupDragAndDrop } from './utils.js';
+import { MAX_FILE_SIZE, API_ENDPOINTS } from './config.js';
 
 const ALLOWED_EXTENSIONS = ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac', '.webm'];
-
-const MODEL_DESCRIPTIONS = {
-    'qwen3-asr-flash-filetrans': '支持最长12小时录音，情感识别，字级别时间戳',
-    'fun-asr': 'Fun-ASR 稳定版，支持歌唱识别，适合会议/直播场景',
-    'paraformer-v2': 'Paraformer V2，支持多语种及多种方言',
-};
 
 let selectedFile = null;
 let selectedTextFile = null;
 let textLines = null;
-let subtitleTaskId = null;
-let subtitlePollInterval = null;
-let subtitleTranscription = null;
+let srtContent = null;
 
 export function initSubtitle() {
     const fileInput = document.getElementById('subtitleFileInput');
     const fileZone = document.getElementById('subtitleFileZone');
-    const modelSelect = document.getElementById('subtitleModelSelect');
     const submitBtn = document.getElementById('subtitleSubmitBtn');
     const downloadBtn = document.getElementById('subtitleDownloadBtn');
 
@@ -40,23 +32,15 @@ export function initSubtitle() {
     // 使用通用拖拽函数设置文本文件上传区
     setupDragAndDrop(textFileZone, textFileInput, handleTextFileSelect);
 
-    // 模型选择描述更新
-    if (modelSelect) {
-        modelSelect.addEventListener('change', () => {
-            const desc = document.getElementById('subtitleModelDesc');
-            if (desc) {
-                desc.textContent = MODEL_DESCRIPTIONS[modelSelect.value] || '';
-            }
-        });
-    }
-
     // 提交按钮
     if (submitBtn) {
-        submitBtn.addEventListener('click', startSubtitleGeneration);
+        submitBtn.addEventListener('click', startAlignment);
     }
 
     // 下载按钮
     if (downloadBtn) {
+        downloadBtn.disabled = true;
+        downloadBtn.classList.add('opacity-50', 'cursor-not-allowed');
         downloadBtn.addEventListener('click', downloadSrt);
     }
 }
@@ -144,7 +128,7 @@ function handleTextFileSelect(file) {
     reader.readAsText(file, 'UTF-8');
 }
 
-async function startSubtitleGeneration() {
+async function startAlignment() {
     if (!selectedFile) {
         showToast('请先选择音频文件');
         return;
@@ -159,147 +143,75 @@ async function startSubtitleGeneration() {
     const statusIndicator = document.getElementById('subtitleStatusIndicator');
     const statusText = document.getElementById('subtitleStatus');
     const resultDiv = document.getElementById('subtitleResult');
-    const modelSelect = document.getElementById('subtitleModelSelect');
 
     // 重置结果区
     resultDiv.classList.add('hidden');
-    subtitleTranscription = null;
+    srtContent = null;
 
     // 更新 UI 状态
     submitBtn.disabled = true;
     submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
     statusIndicator.classList.remove('hidden');
     statusIndicator.className = 'status-indicator processing';
-    statusText.textContent = '正在上传音频...';
+    statusText.textContent = '正在使用 AI 强制对齐，获取精确时间戳...';
+
+    // 启动计时器，提供进度感知
+    const startTime = Date.now();
+    const progressInterval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        statusText.textContent = `正在使用 AI 强制对齐... (${elapsed}s)`;
+    }, 1000);
 
     try {
-        const formData = new FormData();
-        formData.append('audio', selectedFile, selectedFile.name);
-        formData.append('model', modelSelect.value);
+        const alignFormData = new FormData();
+        alignFormData.append('audio', selectedFile, selectedFile.name);
+        alignFormData.append('text_lines', textLines.join('\n'));
 
-        const submitResponse = await fetch(API_ENDPOINTS.TRANSCRIPTION_SUBMIT, {
+        const alignResponse = await fetch(API_ENDPOINTS.SUBTITLE_ALIGN, {
             method: 'POST',
-            body: formData
+            body: alignFormData
         });
 
-        if (!submitResponse.ok) {
-            const error = await submitResponse.json();
-            throw new Error(error.detail || error.error || '提交任务失败');
+        if (!alignResponse.ok) {
+            const errorData = await alignResponse.json().catch(() => ({}));
+            throw new Error(errorData.detail || errorData.error || `对齐请求失败 (HTTP ${alignResponse.status})`);
         }
 
-        const submitResult = await submitResponse.json();
-        subtitleTaskId = submitResult.taskId;
+        const alignResult = await alignResponse.json();
 
-        statusText.textContent = '正在识别中...';
-        startSubtitlePolling(subtitleTaskId, modelSelect.value);
-
-    } catch (error) {
-        statusText.textContent = '提交失败';
+        if (alignResult.success && alignResult.srt_content) {
+            srtContent = alignResult.srt_content;
+            renderSubtitlePreview(alignResult.srt_content);
+            statusText.textContent = 'AI 强制对齐完成 ✓';
+            statusIndicator.className = 'status-indicator success';
+            showToast('字幕对齐完成');
+            // 启用下载按钮
+            const downloadBtn = document.getElementById('subtitleDownloadBtn');
+            if (downloadBtn) {
+                downloadBtn.disabled = false;
+                downloadBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        } else {
+            throw new Error(alignResult.error || '对齐失败，未返回有效结果');
+        }
+    } catch (err) {
+        console.error('[Subtitle Align] 对齐失败:', err);
+        statusText.textContent = '对齐失败';
         statusIndicator.className = 'status-indicator error';
-        showToast('提交失败: ' + error.message);
-        resetSubmitBtn();
+        showToast('对齐失败: ' + err.message);
+    } finally {
+        clearInterval(progressInterval);
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
     }
 }
 
-function startSubtitlePolling(taskId, model) {
-    if (subtitlePollInterval) {
-        clearInterval(subtitlePollInterval);
-        subtitlePollInterval = null;
-    }
-
-    const statusText = document.getElementById('subtitleStatus');
-    const statusIndicator = document.getElementById('subtitleStatusIndicator');
-
-    subtitlePollInterval = createPollingTask({
-        queryFn: async () => {
-            const response = await fetch(`${API_ENDPOINTS.TRANSCRIPTION_QUERY}/${taskId}?model=${model}`);
-            if (!response.ok) {
-                throw new Error('查询任务状态失败');
-            }
-            return await response.json();
-        },
-        onSuccess: async (result) => {
-            subtitlePollInterval = null;
-
-            if (result.fetchError) {
-                statusText.textContent = '识别完成，但获取结果失败';
-                statusIndicator.className = 'status-indicator error';
-                showToast('获取转写结果失败: ' + result.fetchError);
-                resetSubmitBtn();
-                return;
-            }
-
-            if (result.transcription) {
-                subtitleTranscription = result.transcription;
-                statusText.textContent = '正在生成字幕预览...';
-                // 调用后端生成预览数据
-                try {
-                    const previewResponse = await fetch(API_ENDPOINTS.SUBTITLE_PREVIEW, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            transcription: subtitleTranscription,
-                            text_lines: textLines,
-                            return_preview: true
-                        })
-                    });
-                    if (previewResponse.ok) {
-                        const previewData = await previewResponse.text();
-                        renderSubtitlePreview(previewData);
-                        statusText.textContent = '识别完成';
-                        statusIndicator.className = 'status-indicator success';
-                        showToast('识别完成，字幕已生成');
-                    } else {
-                        throw new Error('预览生成失败');
-                    }
-                } catch (err) {
-                    statusText.textContent = '预览生成失败';
-                    statusIndicator.className = 'status-indicator error';
-                    console.error('[Subtitle] Preview generation failed:', err);
-                    showToast('字幕预览生成失败: ' + err.message);
-                }
-            } else {
-                statusText.textContent = '识别完成，但结果为空';
-                statusIndicator.className = 'status-indicator error';
-                showToast('转写结果为空');
-            }
-
-            resetSubmitBtn();
-        },
-        onFailed: () => {
-            subtitlePollInterval = null;
-            statusText.textContent = '识别失败';
-            statusIndicator.className = 'status-indicator error';
-            showToast('识别失败');
-            resetSubmitBtn();
-        },
-        onTimeout: () => {
-            subtitlePollInterval = null;
-            statusText.textContent = '识别超时';
-            statusIndicator.className = 'status-indicator error';
-            showToast('任务处理时间过长，请稍后重试');
-            resetSubmitBtn();
-        },
-        onProgress: (pollCount) => {
-            statusText.textContent = `正在识别中... (${pollCount * 2}s)`;
-        },
-        interval: POLL_INTERVAL,
-        maxPolls: MAX_POLL_COUNT
-    });
-}
-
-function resetSubmitBtn() {
-    const submitBtn = document.getElementById('subtitleSubmitBtn');
-    submitBtn.disabled = false;
-    submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-}
-
-function renderSubtitlePreview(segments) {
+function renderSubtitlePreview(srtText) {
     const resultDiv = document.getElementById('subtitleResult');
     const previewDiv = document.getElementById('subtitlePreview');
     const countSpan = document.getElementById('subtitleCount');
 
-    if (!segments) {
+    if (!srtText) {
         previewDiv.innerHTML = '<div class="text-gray-400 text-sm">无法解析字幕内容</div>';
         countSpan.textContent = '';
         resultDiv.classList.remove('hidden');
@@ -307,7 +219,7 @@ function renderSubtitlePreview(segments) {
     }
 
     // 解析 SRT 格式字符串
-    const lines = segments.trim().split('\n');
+    const lines = srtText.trim().split('\n');
     const subtitleBlocks = [];
     let currentBlock = {};
 
@@ -361,8 +273,8 @@ function renderSubtitlePreview(segments) {
 
 
 async function downloadSrt() {
-    if (!subtitleTranscription) {
-        showToast('没有可下载的字幕数据');
+    if (!srtContent) {
+        showToast('没有可下载的字幕数据，请先执行对齐');
         return;
     }
 
@@ -371,33 +283,15 @@ async function downloadSrt() {
     downloadBtn.classList.add('opacity-50');
 
     try {
-        // 使用音频文件名生成 SRT 文件名
         let filename = 'subtitle.srt';
         if (selectedFile) {
             const baseName = selectedFile.name.replace(/\.[^/.]+$/, '');
             filename = baseName + '.srt';
         }
 
-        const requestBody = {
-            transcription: subtitleTranscription,
-            filename: filename
-        };
-        if (textLines && textLines.length > 0) {
-            requestBody.text_lines = textLines;
-        }
-
-        const response = await fetch(API_ENDPOINTS.SUBTITLE_GENERATE, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(requestBody)
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.detail || 'SRT 生成失败');
-        }
-
-        const blob = await response.blob();
+        // 添加 UTF-8 BOM 确保 Windows 兼容
+        const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+        const blob = new Blob([bom, srtContent], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;

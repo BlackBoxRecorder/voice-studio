@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.config import HOST, PORT, ALLOWED_ORIGINS, FILES_DIR, UPLOADS_DIR, STATIC_DIR
+from app.config import HOST, PORT, ALLOWED_ORIGINS, FILES_DIR, UPLOADS_DIR, STATIC_DIR, ALIGNMENT_API_KEY
 from app.routers import asr, tts, voice_enroll, upload, ws_asr, subtitle
 
 logging.basicConfig(
@@ -26,6 +26,20 @@ async def lifespan(app: FastAPI):
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     logger.info(f"Files directory: {FILES_DIR.absolute()}")
     logger.info(f"Uploads directory: {UPLOADS_DIR.absolute()}")
+
+    # 检查字幕对齐功能必需的 API_KEY_302AI 环境变量
+    if not ALIGNMENT_API_KEY:
+        logger.error(
+            "============================================================\n"
+            "  [字幕对齐] 未配置 API_KEY_302AI 环境变量！\n"
+            "  字幕对齐功能将不可用。\n"
+            "  请获取 API Key: https://302.ai → 控制台 → API Key\n"
+            "  设置方式: export API_KEY_302AI=your_api_key\n"
+            "============================================================"
+        )
+    else:
+        logger.info("API_KEY_302AI 已配置，字幕对齐功能可用")
+
     yield
 
 
@@ -56,6 +70,11 @@ app.include_router(tts.router)
 app.include_router(voice_enroll.router)
 app.include_router(upload.router)
 app.include_router(subtitle.router)
+
+# 确保挂载目录在模块加载时已存在（StaticFiles 初始化会检查目录）
+FILES_DIR.mkdir(parents=True, exist_ok=True)
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 # 挂载静态文件
 app.mount("/files", StaticFiles(directory=str(FILES_DIR)), name="files")

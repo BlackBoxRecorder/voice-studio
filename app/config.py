@@ -13,6 +13,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DASHSCOPE_API_KEY = os.getenv("DASHSCOPE_API_KEY", "")
 DASHSCOPE_API_BASE = "https://dashscope.aliyuncs.com/api/v1"
 
+# 302.AI 字幕强制对齐 API
+# 环境变量 API_KEY_302AI（必需），获取方式: https://302.ai → 控制台 → API Key
+ALIGNMENT_API_KEY = os.getenv("API_KEY_302AI")
+ALIGNMENT_API_BASE = "https://api.302.ai"
+ALIGNMENT_MODEL = "whisper-v3-turbo"
+ALIGNMENT_VAD_MODEL = "silero"
+ALIGNMENT_ALIGN_MODEL = "tdnn_ffn"
+
 # DashScope WebSocket URLs
 DASHSCOPE_REALTIME_URL = "wss://dashscope.aliyuncs.com/api-ws/v1/realtime"
 DASHSCOPE_INFERENCE_URL = "wss://dashscope.aliyuncs.com/api-ws/v1/inference"
@@ -26,7 +34,7 @@ OSS_REGION = os.getenv("OSS_REGION", "")
 
 # 服务器配置
 HOST = os.getenv("HOST", "127.0.0.1")
-PORT = int(os.getenv("PORT", "8000"))
+PORT = int(os.getenv("PORT", "8100"))
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "*")
 
 # 目录
@@ -68,7 +76,8 @@ FILE_TRANSCRIPTION_MODELS = {
 }
 
 # 允许上传的音频格式
-ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".flac", ".webm"}
+ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3",
+                            ".m4a", ".ogg", ".aac", ".flac", ".webm"}
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024  # 100MB
 
 # TTS 输出文件前缀
@@ -80,9 +89,8 @@ VOICE_ENROLL_MAX_ATTEMPTS = 20
 VOICE_ENROLL_POLL_INTERVAL = 5  # seconds
 
 # SRT 生成参数
-SRT_ALIGNMENT_THRESHOLD = 0.4
 SRT_FALLBACK_DURATION_MS = 2000
-SRT_CHAR_DURATION_ESTIMATE_MS = 150
+SRT_CHAR_DURATION_ESTIMATE_MS = 60  # 匹配失败时每字符估算时长（ms），用于粗略估算
 
 # WebSocket 音频包大小限制
 WS_AUDIO_CHUNK_SIZE_LIMIT = 1024 * 1024  # 1MB
