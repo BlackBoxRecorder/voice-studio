@@ -2,7 +2,9 @@
   "name": "voice-studio-frontend",
   "private": true,
   "scripts": {
-    "dev": "node frontend/build.js --watch",
+    "dev": "node frontend/build.js --watch & uv run python -m app.main & wait",
+    "dev:frontend": "node frontend/build.js --watch",
+    "dev:backend": "uv run python -m app.main",
     "build": "node frontend/build.js",
     "typecheck": "npx tsc --noEmit --project frontend/tsconfig.json"
   },
