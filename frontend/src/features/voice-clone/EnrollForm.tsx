@@ -55,7 +55,7 @@ export function EnrollForm({ onEnrollComplete }: EnrollFormProps) {
   };
 
   return (
-    <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-4">
+    <div class="bg-white rounded-xl p-5 border border-gray-200 shadow-sm space-y-4">
       <h3 class="text-sm font-semibold text-gray-700">上传参考音频</h3>
 
       <FileDropZone
@@ -67,7 +67,7 @@ export function EnrollForm({ onEnrollComplete }: EnrollFormProps) {
       />
 
       <div class="flex flex-col gap-2">
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <span class="text-sm font-medium text-gray-600 whitespace-nowrap">
             音色名称:
           </span>
@@ -88,7 +88,7 @@ export function EnrollForm({ onEnrollComplete }: EnrollFormProps) {
           </button>
         </div>
         {!prefixValid && (
-          <span class="text-red-500 text-xs ml-20">
+          <span class="text-red-500 text-xs">
             只允许字母和数字，且长度需小于10位
           </span>
         )}

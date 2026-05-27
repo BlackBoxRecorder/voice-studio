@@ -474,9 +474,9 @@ export function AsrPage() {
   const isRecording = recorder.status === 'recording' || recorder.status === 'paused';
 
   return (
-    <div class="flex flex-col lg:flex-row gap-5 flex-grow">
+    <div class="flex flex-col lg:flex-row gap-4 flex-grow">
       {/* Left panel */}
-      <div class="lg:w-80 flex-shrink-0 space-y-4">
+      <div class="lg:w-[340px] flex-shrink-0 space-y-3">
         <ModeSelector
           mode={mode}
           onModeChange={handleModeChange}
@@ -507,7 +507,7 @@ export function AsrPage() {
       </div>
 
       {/* Right panel */}
-      <div class="flex-grow flex flex-col min-h-[400px]">
+      <div class="flex-grow flex flex-col min-h-[360px]">
         <TranscriptPanel
           data={transcriptData}
           displayMode={displayMode}

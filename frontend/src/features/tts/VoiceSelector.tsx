@@ -17,7 +17,7 @@ export function VoiceSelector({
   customVoices,
 }: VoiceSelectorProps) {
   return (
-    <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-4">
+    <div class="bg-white rounded-xl p-5 border border-gray-200 shadow-sm space-y-4">
       <h3 class="text-sm font-semibold text-gray-700">音色选择</h3>
       <div class="flex flex-col sm:flex-row sm:items-center gap-4">
         <div class="flex items-center gap-4">
@@ -54,15 +54,15 @@ export function VoiceSelector({
           >
             {mode === 'basic'
               ? BASIC_VOICES.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))
               : customVoices.map((v) => (
-                  <option key={v.voice_id} value={v.voice_id}>
-                    {v.prefix} ({v.voice_id})
-                  </option>
-                ))}
+                <option key={v.voice_id} value={v.voice_id}>
+                  {v.prefix} ({v.voice_id})
+                </option>
+              ))}
             {mode === 'custom' && customVoices.length === 0 && (
               <option value="" disabled>
                 暂无自定义音色，请先克隆

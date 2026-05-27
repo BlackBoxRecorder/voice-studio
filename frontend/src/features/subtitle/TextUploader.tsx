@@ -56,14 +56,14 @@ export function TextUploader({ onTextLoaded }: TextUploaderProps) {
   }, [handleFile]);
 
   return (
-    <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-4">
-      <div class="flex items-center justify-between">
+    <div class="bg-white rounded-xl p-5 border border-gray-200 shadow-sm flex flex-col h-full">
+      <div class="flex items-center justify-between mb-4">
         <h3 class="text-sm font-semibold text-gray-700">
           上传文案文本 <span class="text-red-500">*</span>
         </h3>
         <span class="text-xs text-gray-400">每行对应一条字幕</span>
       </div>
-      <div>
+      <div class={previewLines ? 'flex-shrink-0' : 'flex-grow'}>
         <input
           ref={fileInputRef}
           type="file"
@@ -72,7 +72,7 @@ export function TextUploader({ onTextLoaded }: TextUploaderProps) {
         />
         <div
           ref={dropZoneRef}
-          class={`border-2 border-dashed border-gray-300 rounded-lg p-4 flex items-center justify-center cursor-pointer hover:border-primary-400 transition-colors bg-white ${isActive ? 'file-zone-active' : ''}`}
+          class={`border-2 border-dashed border-gray-300 rounded-lg p-4 flex items-center justify-center cursor-pointer hover:border-primary-400 transition-colors bg-white ${previewLines ? '' : 'h-full'} ${isActive ? 'file-zone-active' : ''}`}
         >
           <svg
             class="w-5 h-5 text-gray-400 mr-2"
@@ -93,7 +93,7 @@ export function TextUploader({ onTextLoaded }: TextUploaderProps) {
         </div>
       </div>
       {previewLines && (
-        <div class="bg-white rounded-lg border border-gray-200 p-3 max-h-40 overflow-y-auto">
+        <div class="flex-grow mt-3 bg-gray-50 rounded-lg border border-gray-200 p-3 max-h-48 overflow-y-auto">
           <div class="text-xs text-gray-600 leading-relaxed whitespace-pre-line">
             {previewLines.map((line, i) => `${i + 1}. ${line}`).join('\n')}
             {totalLines > 10 ? `\n... 共 ${totalLines} 行` : `\n\n共 ${totalLines} 行`}

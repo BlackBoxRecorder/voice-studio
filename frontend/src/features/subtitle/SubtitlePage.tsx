@@ -94,12 +94,15 @@ export function SubtitlePage() {
   };
 
   return (
-    <div class="flex-grow space-y-5">
-      <AudioUploader onFileSelected={handleAudioSelected} />
-      <TextUploader onTextLoaded={handleTextLoaded} />
+    <div class="flex-grow space-y-4">
+      {/* 上传区 - 并排布局 */}
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+        <AudioUploader onFileSelected={handleAudioSelected} />
+        <TextUploader onTextLoaded={handleTextLoaded} />
+      </div>
 
       {/* 操作区 */}
-      <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-3">
+      <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
         <div class="flex items-center gap-4">
           <button
             onClick={handleAlign}

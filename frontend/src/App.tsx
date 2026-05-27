@@ -62,7 +62,7 @@ export function App() {
         tabs={TABS}
         onTabChange={(id) => setActiveTab(id as TabId)}
       />
-      <main class="flex-grow flex flex-col">
+      <main class="flex-grow flex flex-col mt-4">
         {activeTab === 'asr' && <AsrPage />}
         {activeTab === 'tts' && <TtsPage />}
         {activeTab === 'clone' && <VoiceClonePage />}

@@ -47,7 +47,7 @@ export function TtsPage() {
   };
 
   return (
-    <div class="flex-grow space-y-5">
+    <div class="flex-grow space-y-4">
       <VoiceSelector
         mode={voiceMode}
         onModeChange={setVoiceMode}
@@ -58,7 +58,7 @@ export function TtsPage() {
       <TextInput value={text} onChange={setText} />
 
       {/* 操作区 */}
-      <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 flex items-center gap-4">
+      <div class="bg-white rounded-xl p-5 border border-gray-200 shadow-sm flex items-center gap-4">
         <button
           onClick={handleSynthesize}
           disabled={isProcessing}

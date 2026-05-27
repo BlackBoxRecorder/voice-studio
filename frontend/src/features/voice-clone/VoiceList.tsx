@@ -52,7 +52,7 @@ export function VoiceList({ voices, onRefresh }: VoiceListProps) {
   };
 
   return (
-    <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-4">
+    <div class="bg-white rounded-xl p-5 border border-gray-200 shadow-sm space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-semibold text-gray-700">已有音色</h3>
         <button
@@ -62,7 +62,7 @@ export function VoiceList({ voices, onRefresh }: VoiceListProps) {
           刷新列表
         </button>
       </div>
-      <div class="space-y-2 max-h-72 overflow-y-auto">
+      <div class="space-y-2 max-h-80 overflow-y-auto">
         {voices.length === 0 && (
           <div class="text-gray-400 text-sm">暂无自定义音色</div>
         )}
@@ -81,11 +81,10 @@ export function VoiceList({ voices, onRefresh }: VoiceListProps) {
               {v.resource_link && (
                 <button
                   onClick={() => handlePreview(v)}
-                  class={`text-xs flex items-center font-medium ${
-                    playingId === v.voice_id
+                  class={`text-xs flex items-center font-medium ${playingId === v.voice_id
                       ? 'text-red-500 hover:text-red-700'
                       : 'text-primary-600 hover:text-primary-700'
-                  }`}
+                    }`}
                 >
                   {playingId === v.voice_id ? (
                     <>

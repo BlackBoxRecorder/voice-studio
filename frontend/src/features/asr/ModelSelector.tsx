@@ -24,7 +24,7 @@ export function ModelSelector({ mode, model, onModelChange, disabled }: ModelSel
   const description = MODEL_DESCRIPTIONS[model] || '实时语音识别模型';
 
   return (
-    <div class="bg-gray-50 rounded-xl p-4 border border-gray-100">
+    <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
       <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 block">
         选择模型
       </label>

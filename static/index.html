@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DashScope Audio</title>
+  <title>Voice Studio</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/static/css/custom.css">
@@ -13,7 +13,7 @@
       theme: {
         extend: {
           colors: {
-            primary: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
+            primary: { 50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
           }
         }
       }
@@ -21,27 +21,36 @@
   </script>
 </head>
 
-<body class="bg-gray-50 min-h-screen p-4 flex justify-center items-start">
+<body
+  class="bg-gradient-to-br from-slate-50 via-gray-50 to-slate-100 h-screen p-4 md:p-6 flex justify-center items-start overflow-auto">
   <div
-    class="bg-white w-full max-w-6xl rounded-2xl shadow-sm border border-gray-200 overflow-hidden min-h-[700px] flex flex-col">
+    class="bg-white w-full max-w-7xl rounded-2xl shadow-lg border border-gray-200/60 overflow-hidden flex flex-col flex-grow min-w-[640px]"
+    style="min-height: calc(100vh - 48px);">
     <!-- Header -->
-    <div class="flex items-center px-5 py-3 border-b border-gray-100 space-x-2">
-      <div class="w-7 h-7 bg-primary-600 rounded-full flex items-center justify-center">
-        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z">
-          </path>
-        </svg>
+    <div class="flex items-center px-6 py-4 border-b border-gray-100">
+      <div class="flex items-center gap-3">
+        <div
+          class="w-9 h-9 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z">
+            </path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-gray-800 tracking-tight">Voice Studio</h1>
+          <p class="text-xs text-gray-400 mt-0.5">语音转文字 · 文字转语音 · 声音克隆 · 字幕对齐</p>
+        </div>
       </div>
-      <h1 class="text-sm font-semibold text-gray-800">DashScope Audio</h1>
-      <span class="text-xs text-gray-400">语音转文字 / 文字转语音 / 声音克隆 / 生成字幕</span>
     </div>
 
     <!-- Main Content (Preact) -->
-    <div id="app" class="p-5 flex-grow flex flex-col"></div>
+    <div id="app" class="px-6 py-5 flex-grow flex flex-col"></div>
 
-    <div class="px-5 py-3 border-t border-gray-100 text-center">
-      <p class="text-xs text-gray-400">Powered by 阿里云百炼 DashScope (ASR/TTS/CosyVoice) &amp; 302.AI (字幕对齐)</p>
+    <!-- Footer -->
+    <div class="px-6 py-3 border-t border-gray-100">
+      <p class="text-center text-xs text-gray-400">Powered by 阿里云百炼 DashScope (ASR/TTS/CosyVoice) &amp; 302.AI (字幕对齐)
+      </p>
     </div>
   </div>
 

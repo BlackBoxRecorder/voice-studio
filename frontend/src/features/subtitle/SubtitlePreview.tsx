@@ -67,17 +67,19 @@ export function SubtitlePreview({ srtContent, onDownload }: SubtitlePreviewProps
           下载 SRT
         </button>
       </div>
-      <div class="max-h-96 overflow-y-auto p-4 text-sm text-gray-700 leading-relaxed space-y-3">
+      <div class="max-h-[480px] overflow-y-auto p-4 text-sm text-gray-700 leading-relaxed space-y-3">
         {blocks.map((block) => (
           <div
             key={block.index}
-            class="mb-4 p-3 bg-gray-50 rounded border border-gray-200"
+            class="p-3 bg-gray-50 rounded-lg border border-gray-100"
           >
-            <div class="text-blue-600 font-bold text-sm mb-1">
-              {block.index}
+            <div class="flex items-center gap-3 mb-1.5">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-primary-100 text-primary-600 text-xs font-bold">
+                {block.index}
+              </span>
+              <span class="text-gray-400 text-xs font-mono">{block.time}</span>
             </div>
-            <div class="text-gray-500 text-xs mb-2 font-mono">{block.time}</div>
-            <div class="text-gray-800 text-sm leading-relaxed whitespace-pre-line">
+            <div class="text-gray-700 text-sm leading-relaxed whitespace-pre-line pl-9">
               {block.text}
             </div>
           </div>

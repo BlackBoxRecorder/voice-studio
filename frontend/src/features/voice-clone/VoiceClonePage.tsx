@@ -16,7 +16,7 @@ export function VoiceClonePage() {
   }, [refreshCustomVoices]);
 
   return (
-    <div class="flex-grow space-y-5">
+    <div class="flex-grow space-y-4">
       <EnrollForm onEnrollComplete={handleEnrollComplete} />
       <VoiceList voices={customVoices} onRefresh={refreshCustomVoices} />
     </div>

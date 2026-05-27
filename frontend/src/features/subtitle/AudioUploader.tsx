@@ -42,9 +42,9 @@ export function AudioUploader({ onFileSelected }: AudioUploaderProps) {
   }, [handleFile]);
 
   return (
-    <div class="bg-gray-50 rounded-xl p-5 border border-gray-100 space-y-4">
-      <h3 class="text-sm font-semibold text-gray-700">上传音频文件</h3>
-      <div>
+    <div class="bg-white rounded-xl p-5 border border-gray-200 shadow-sm flex flex-col h-full">
+      <h3 class="text-sm font-semibold text-gray-700 mb-4">上传音频文件</h3>
+      <div class="flex-grow">
         <input
           ref={fileInputRef}
           type="file"
@@ -53,7 +53,7 @@ export function AudioUploader({ onFileSelected }: AudioUploaderProps) {
         />
         <div
           ref={dropZoneRef}
-          class={`border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:border-primary-400 transition-colors bg-white ${isActive ? 'file-zone-active' : ''}`}
+          class={`border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:border-primary-400 transition-colors bg-white h-full ${isActive ? 'file-zone-active' : ''}`}
         >
           <svg
             class="w-8 h-8 text-gray-400 mb-2"

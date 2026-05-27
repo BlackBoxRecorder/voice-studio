@@ -1,9 +1,26 @@
 /* ===== 自定义补充样式 (Tailwind 无法覆盖的部分) ===== */
 
+/* 页面切换动画 */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#app>main>* {
+  animation: fadeIn 0.2s ease-out;
+}
+
 /* 状态指示器 */
 .status-indicator {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: #9ca3af;
   transition: all 0.3s ease;
@@ -33,8 +50,17 @@
 }
 
 @keyframes pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.6; transform: scale(1.3); }
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.6;
+    transform: scale(1.3);
+  }
 }
 
 /* 音频可视化 */
@@ -52,7 +78,7 @@
 .tab-active {
   background: white;
   color: #4f46e5;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .tab-inactive {
@@ -61,8 +87,20 @@
 }
 
 .tab-inactive:hover {
-  color: #374151;
-  background: rgba(255, 255, 255, 0.5);
+  color: #4f46e5;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.tab-btn svg {
+  transition: opacity 0.2s ease;
+}
+
+.tab-inactive svg {
+  opacity: 0.5;
+}
+
+.tab-inactive:hover svg {
+  opacity: 0.8;
 }
 
 /* 模式选择按钮 */
@@ -106,11 +144,16 @@
 
 /* 转录文字段落样式 */
 .transcript-paragraph {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   padding: 8px 12px;
-  background: white;
-  border-radius: 6px;
+  background: #fafafa;
+  border-radius: 8px;
   border-left: 3px solid #6366f1;
+  transition: background 0.15s ease;
+}
+
+.transcript-paragraph:hover {
+  background: #f5f5ff;
 }
 
 .transcript-paragraph .timestamp {
@@ -133,8 +176,8 @@
   transform: translateX(-50%) translateY(100px);
   background: #1f2937;
   color: white;
-  padding: 10px 20px;
-  border-radius: 8px;
+  padding: 10px 24px;
+  border-radius: 10px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
   opacity: 0;
   transition: all 0.3s ease;
@@ -149,12 +192,11 @@
 
 /* 滚动条 */
 .transcript-container::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 
 .transcript-container::-webkit-scrollbar-track {
-  background: #f3f4f6;
-  border-radius: 3px;
+  background: transparent;
 }
 
 .transcript-container::-webkit-scrollbar-thumb {
@@ -170,4 +212,18 @@
 .file-zone-active {
   border-color: #6366f1 !important;
   background: #eef2ff !important;
+}
+
+/* 全局按钮过渡 */
+button {
+  transition: all 0.15s ease;
+}
+
+/* 全局 select/input 焦点态 */
+select:focus,
+input:focus,
+textarea:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
 }

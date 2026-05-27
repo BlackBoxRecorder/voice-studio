@@ -32,7 +32,7 @@ export function RecordControls({
   const showCancel = mode === 'fileTranscription' && !isIdle;
 
   return (
-    <div class="bg-gray-50 rounded-xl p-4 border border-gray-100 space-y-3">
+    <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm space-y-3">
       <div class="flex items-center space-x-2">
         <div class={statusIndicatorClass} />
         <span class="text-xs text-gray-500">{statusText}</span>
