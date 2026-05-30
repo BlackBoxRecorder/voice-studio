@@ -2,7 +2,6 @@
 
 import uuid
 import logging
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi.responses import JSONResponse

@@ -7,7 +7,6 @@
 import uuid
 import logging
 from io import BytesIO
-from pathlib import Path
 
 from pydub import AudioSegment
 
@@ -116,7 +115,7 @@ class SrtTtsService:
             audio_data = synthesizer.call(text)
 
             if not audio_data:
-                raise ValueError(f"TTS 合成失败: 未返回音频数据")
+                raise ValueError("TTS 合成失败: 未返回音频数据")
 
             # 将 MP3 数据转换为 pydub AudioSegment
             audio_segment = AudioSegment.from_mp3(BytesIO(audio_data))

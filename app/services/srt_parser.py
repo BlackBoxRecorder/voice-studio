@@ -36,6 +36,74 @@ def _parse_timestamp(hours: str, minutes: str, seconds: str, milliseconds: str) 
     )
 
 
+def validate_srt(content: str) -> None:
+    """验证 SRT 文件内容的格式完整性
+
+    Args:
+        content: SRT 文件的文本内容
+
+    Raises:
+        ValueError: 当 SRT 格式无效时，包含具体问题描述
+    """
+    if not content or not content.strip():
+        raise ValueError("SRT 文件内容为空")
+
+    # 按空行分割为多个块
+    blocks = re.split(r"\n\s*\n", content.strip())
+    if not blocks:
+        raise ValueError("SRT 文件中未找到任何字幕块")
+
+    # 存储每个块的结束时间，用于检查相邻块时间顺序
+    previous_end_ms = -1
+
+    for block_index, block in enumerate(blocks, start=1):
+        block = block.strip()
+        if not block:
+            raise ValueError(f"SRT格式错误：第{block_index}块为空块")
+
+        lines = block.split("\n")
+        if len(lines) < 3:
+            raise ValueError(
+                f"SRT格式错误：第{block_index}块格式不完整，至少需要3行（序号、时间戳、文本）"
+            )
+
+        # 检查第一行：序号
+        index_line = lines[0].strip()
+        try:
+            int(index_line)
+        except ValueError:
+            raise ValueError(f"SRT格式错误：第{block_index}块序号无效 '{index_line}'")
+
+        # 检查第二行：时间戳
+        timestamp_line = lines[1].strip()
+        timestamp_match = TIMESTAMP_PATTERN.match(timestamp_line)
+        if not timestamp_match:
+            raise ValueError(
+                f"SRT格式错误：第{block_index}块时间戳格式无效 '{timestamp_line}'"
+            )
+
+        # 解析时间戳并检查顺序
+        start_ms = _parse_timestamp(*timestamp_match.groups()[:4])
+        end_ms = _parse_timestamp(*timestamp_match.groups()[4:])
+        if start_ms >= end_ms:
+            raise ValueError(
+                f"SRT格式错误：第{block_index}块开始时间({start_ms}ms)大于等于结束时间({end_ms}ms)"
+            )
+
+        # 检查文本内容
+        text = "\n".join(lines[2:]).strip()
+        if not text:
+            raise ValueError(f"SRT格式错误：第{block_index}块文本内容为空")
+
+        # 检查相邻块时间顺序
+        if previous_end_ms != -1 and start_ms < previous_end_ms:
+            raise ValueError(
+                f"SRT格式错误：第{block_index}块开始时间({start_ms}ms)小于前一块结束时间({previous_end_ms}ms)"
+            )
+
+        previous_end_ms = end_ms
+
+
 def parse_srt(content: str) -> list[SrtSegment]:
     """解析 SRT 文件内容，返回片段列表
 
@@ -48,8 +116,8 @@ def parse_srt(content: str) -> list[SrtSegment]:
     Raises:
         ValueError: 当 SRT 格式无效时
     """
-    if not content or not content.strip():
-        raise ValueError("SRT 文件内容为空")
+    # 首先验证整个 SRT 内容的格式完整性
+    validate_srt(content)
 
     segments: list[SrtSegment] = []
 
@@ -62,36 +130,12 @@ def parse_srt(content: str) -> list[SrtSegment]:
             continue
 
         lines = block.split("\n")
-        if len(lines) < 3:
-            logger.warning(f"[SRT] 跳过格式不完整的块: {block[:50]}...")
-            continue
-
-        # 第一行：序号
-        try:
-            index = int(lines[0].strip())
-        except ValueError:
-            logger.warning(f"[SRT] 无效的序号: {lines[0]}")
-            continue
-
-        # 第二行：时间戳
+        # 验证已确保格式正确，直接解析
+        index = int(lines[0].strip())
         timestamp_match = TIMESTAMP_PATTERN.match(lines[1].strip())
-        if not timestamp_match:
-            logger.warning(f"[SRT] 无效的时间戳格式: {lines[1]}")
-            continue
-
         start_ms = _parse_timestamp(*timestamp_match.groups()[:4])
         end_ms = _parse_timestamp(*timestamp_match.groups()[4:])
-
-        # 验证时间顺序
-        if start_ms >= end_ms:
-            logger.warning(f"[SRT] 时间戳顺序错误: start={start_ms} >= end={end_ms}")
-            continue
-
-        # 后续行：文本内容
         text = "\n".join(lines[2:]).strip()
-        if not text:
-            logger.warning(f"[SRT] 片段 {index} 文本为空，跳过")
-            continue
 
         segments.append(
             SrtSegment(
@@ -107,18 +151,6 @@ def parse_srt(content: str) -> list[SrtSegment]:
 
     # 按开始时间排序
     segments.sort(key=lambda s: s.start_ms)
-
-    # 验证相邻片段的时间顺序
-    for i in range(1, len(segments)):
-        if segments[i].start_ms < segments[i - 1].end_ms:
-            logger.warning(
-                f"[SRT] 片段 {segments[i].index} 开始时间 "
-                f"({segments[i].start_ms}ms) 小于前一片段结束时间 "
-                f"({segments[i - 1].end_ms}ms)，已自动调整"
-            )
-            segments[i].start_ms = segments[i - 1].end_ms
-            if segments[i].start_ms >= segments[i].end_ms:
-                segments[i].end_ms = segments[i].start_ms + 1000
 
     logger.info(f"[SRT] 解析完成: {len(segments)} 个片段")
     return segments
