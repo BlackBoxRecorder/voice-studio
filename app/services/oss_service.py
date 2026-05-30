@@ -2,11 +2,15 @@
 
 import uuid
 import logging
-from pathlib import Path
 
 import oss2
 
-from app.config import OSS_ACCESS_KEY_ID, OSS_ACCESS_KEY_SECRET, OSS_ENDPOINT, OSS_BUCKET_NAME
+from app.config import (
+    OSS_ACCESS_KEY_ID,
+    OSS_ACCESS_KEY_SECRET,
+    OSS_ENDPOINT,
+    OSS_BUCKET_NAME,
+)
 
 logger = logging.getLogger(__name__)
 

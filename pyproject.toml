@@ -12,6 +12,8 @@ dependencies = [
     "oss2>=2.19.1",
     "python-dotenv>=1.2.1",
     "python-multipart>=0.0.22",
+    "pydub>=0.25.1",
+    "audioop-lts",
 ]
 
 [project.scripts]

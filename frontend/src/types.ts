@@ -113,3 +113,13 @@ export interface UploadResult {
   url?: string;
   detail?: string;
 }
+
+// SRT 合成结果
+export interface SrtSynthesisResult {
+  success: boolean;
+  output_file?: string;
+  total_duration_ms?: number;
+  segments_count?: number;
+  detail?: string;
+  error?: string;
+}
