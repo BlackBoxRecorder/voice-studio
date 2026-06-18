@@ -34,15 +34,9 @@ FILES_DIR = BASE_DIR / "files"
 UPLOADS_DIR = BASE_DIR / "uploads"
 STATIC_DIR = BASE_DIR / "static"
 
-# 实时 ASR 模型配置 - 区分不同协议
+# 实时 ASR 模型配置
 MODEL_CONFIG = {
-    "qwen3-asr-flash-realtime": {
-        "protocol": "qwen",
-        "sampleRate": 16000,
-        "format": "pcm",
-    },
     "fun-asr-realtime": {
-        "protocol": "dashscope",
         "sampleRate": 16000,
         "format": "pcm",
     },
@@ -50,20 +44,10 @@ MODEL_CONFIG = {
 
 # 录音文件识别模型配置
 FILE_TRANSCRIPTION_MODELS = {
-    "qwen3-asr-flash-filetrans": {
-        "name": "千问3-ASR-Flash-Filetrans",
-        "description": "支持最长12小时录音，情感识别，字级别时间戳",
-        "type": "qwen",
-    },
     "fun-asr": {
         "name": "Fun-ASR",
         "description": "Fun-ASR 稳定版，支持歌唱识别，适合会议/直播场景",
         "type": "funasr",
-    },
-    "paraformer-v2": {
-        "name": "Paraformer-V2",
-        "description": "Paraformer V2，支持多语种及多种方言",
-        "type": "paraformer",
     },
 }
 

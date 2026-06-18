@@ -6,11 +6,7 @@ import logging
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi.responses import JSONResponse
 
-import dashscope
-from dashscope.audio.tts_v2 import SpeechSynthesizer
-
 from app.config import (
-    DASHSCOPE_API_KEY,
     FILES_DIR,
     TTS_BASIC_OUTPUT_PREFIX,
     TTS_CUSTOM_OUTPUT_PREFIX,
@@ -23,11 +19,10 @@ from app.models import (
 from app.utils import handle_exceptions
 from app.services.srt_parser import parse_srt
 from app.services.srt_tts_service import SrtTtsService, save_audio_file
+from app.services.dashscope import cosyvoice_tts_realtime as tts_realtime
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/tts", tags=["tts"])
-
-dashscope.api_key = DASHSCOPE_API_KEY
 
 
 @router.post("/basic-synthesis/")
@@ -41,8 +36,12 @@ def basic_synthesis(request: BasicSynthesisRequest):
     Returns:
         包含 request_id, output_file, first_package_delay 的 JSON 响应
     """
-    synthesizer = SpeechSynthesizer(model=request.model, voice=request.voice)
-    audio_data = synthesizer.call(request.text)
+    # 非流式合成
+    audio_data, request_id, first_package_delay = tts_realtime.synthesize(
+        text=request.text,
+        voice=request.voice,
+        model=request.model,
+    )
 
     if not audio_data:
         raise HTTPException(
@@ -59,9 +58,9 @@ def basic_synthesis(request: BasicSynthesisRequest):
 
     return JSONResponse(
         content={
-            "request_id": synthesizer.get_last_request_id(),
+            "request_id": request_id,
             "output_file": f"/files/{filename}",
-            "first_package_delay": synthesizer.get_first_package_delay(),
+            "first_package_delay": first_package_delay,
         }
     )
 
@@ -162,8 +161,11 @@ def custom_voice_synthesis(request: CustomVoiceSynthesisRequest):
     Returns:
         包含 request_id, output_file, first_package_delay 的 JSON 响应
     """
-    synthesizer = SpeechSynthesizer(model=request.target_model, voice=request.voice_id)
-    audio_data = synthesizer.call(request.text)
+    audio_data, request_id, first_package_delay = tts_realtime.synthesize(
+        text=request.text,
+        voice=request.voice_id,
+        model=request.target_model,
+    )
 
     if not audio_data:
         raise HTTPException(
@@ -180,8 +182,8 @@ def custom_voice_synthesis(request: CustomVoiceSynthesisRequest):
 
     return JSONResponse(
         content={
-            "request_id": synthesizer.get_last_request_id(),
+            "request_id": request_id,
             "output_file": f"/files/{filename}",
-            "first_package_delay": synthesizer.get_first_package_delay(),
+            "first_package_delay": first_package_delay,
         }
     )

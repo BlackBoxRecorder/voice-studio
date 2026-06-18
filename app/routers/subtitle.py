@@ -10,11 +10,7 @@ from fastapi.responses import JSONResponse
 from app.config import DASHSCOPE_API_KEY, MAX_UPLOAD_SIZE, ALLOWED_AUDIO_EXTENSIONS
 from app.models import AlignSrtResponse
 from app.services.srt_generator import generate_srt_from_funasr
-from app.services.funasr_service import (
-    submit_transcription,
-    wait_transcription,
-    fetch_result,
-)
+from app.services.dashscope import fun_asr
 from app.services.oss_service import upload_to_oss
 
 logger = logging.getLogger(__name__)
@@ -99,19 +95,19 @@ async def subtitle_align(
 
         # ---- 2. 提交 Fun-ASR 转写任务 ----
         try:
-            task_id = submit_transcription(audio_url, diarization=diarization)
+            task_id = fun_asr.submit_task(audio_url, diarization_enabled=diarization)
         except RuntimeError as e:
             return _error_response(f"Fun-ASR 任务提交失败: {e}")
 
         # ---- 3. 等待转写完成 ----
         try:
-            transcription_url = wait_transcription(task_id)
+            transcription_url = fun_asr.wait_task(task_id)
         except RuntimeError as e:
             return _error_response(f"Fun-ASR 转写失败: {e}")
 
         # ---- 4. 下载转写结果 ----
         try:
-            result_data = fetch_result(transcription_url)
+            result_data = fun_asr.download_result(transcription_url)
         except Exception as e:
             logger.error(f"[Subtitle] 下载转写结果失败: {e}")
             return _error_response(f"下载转写结果失败: {e}")

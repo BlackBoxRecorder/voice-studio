@@ -1,46 +1,99 @@
-"""WebSocket 实时 ASR 代理路由"""
+"""WebSocket 实时 ASR 路由 — 基于 DashScope SDK Recognition"""
 
 import json
+import base64
 import asyncio
 import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from dashscope.audio.asr import RecognitionCallback, RecognitionResult
 
-from app.services.dashscope_ws import DashScopeWSProxy
+from app.services.dashscope.fun_asr_realtime import StreamingRecognizer
 from app.config import MODEL_CONFIG, WS_AUDIO_CHUNK_SIZE_LIMIT
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+# 支持的实时模型映射
+REALTIME_MODELS = {
+    "fun-asr-realtime": {
+        "sample_rate": 16000,
+        "format": "pcm",
+    },
+}
+
+
+class _WSCallback(RecognitionCallback):
+    """WebSocket 识别回调 — 将 SDK 结果转发给前端"""
+
+    def __init__(self, websocket: WebSocket):
+        self._ws = websocket
+
+    def on_open(self) -> None:
+        logger.info("[WS ASR] 识别连接已建立")
+        asyncio.create_task(
+            self._safe_send({"type": "connected", "message": "已连接到语音识别服务"})
+        )
+
+    def on_close(self) -> None:
+        logger.info("[WS ASR] 识别连接已关闭")
+
+    def on_complete(self) -> None:
+        logger.info("[WS ASR] 识别完成")
+        asyncio.create_task(
+            self._safe_send({"type": "finished", "message": "识别任务已完成"})
+        )
+
+    def on_error(self, result: RecognitionResult) -> None:
+        error_msg = result.message if hasattr(result, "message") else str(result)
+        logger.error(f"[WS ASR] 识别错误: {error_msg}")
+        asyncio.create_task(
+            self._safe_send({"type": "error", "message": f"语音识别错误: {error_msg}"})
+        )
+
+    def on_event(self, result: RecognitionResult) -> None:
+        sentence = result.get_sentence()
+        text = sentence.get("text", "")
+        if not text:
+            return
+
+        if RecognitionResult.is_sentence_end(sentence):
+            # 最终结果
+            asyncio.create_task(
+                self._safe_send({
+                    "type": "transcription_final",
+                    "text": text,
+                    "beginTime": sentence.get("begin_time"),
+                    "endTime": sentence.get("end_time"),
+                })
+            )
+        else:
+            # 中间结果
+            asyncio.create_task(
+                self._safe_send({"type": "transcription_interim", "text": text})
+            )
+
+    async def _safe_send(self, msg: dict) -> None:
+        """安全发送消息到前端（捕获 WebSocket 断开异常）"""
+        try:
+            await self._ws.send_json(msg)
+        except Exception:
+            pass
+
 
 @router.websocket("/ws/asr")
 async def websocket_asr_endpoint(websocket: WebSocket):
-    """WebSocket 实时 ASR 端点 - 代理浏览器与 DashScope 之间的双向通信"""
-    await websocket.accept()
+    """WebSocket 实时 ASR 端点 — 基于 DashScope SDK Recognition
 
-    # 发送欢迎消息
+    客户端协议：
+    - {"type": "start", "model": "fun-asr-realtime"} → 开始识别
+    - {"type": "audio", "audio": "<base64>"} → 发送音频帧
+    - {"type": "stop"} → 结束识别
+    """
+    await websocket.accept()
     await websocket.send_json({"type": "ready", "message": "WebSocket 连接已建立"})
 
-    proxy = DashScopeWSProxy()
-    upstream_task = None
-
-    async def upstream_listener():
-        """监听 DashScope 上游消息，转发给浏览器"""
-        try:
-            async for messages in proxy.receive():
-                for msg in messages:
-                    try:
-                        await websocket.send_json(msg)
-                    except Exception:
-                        return
-        except Exception as e:
-            logger.warning(f"上游监听异常: {e}")
-            try:
-                await websocket.send_json(
-                    {"type": "error", "message": f"语音识别服务连接异常: {str(e)}"}
-                )
-            except Exception:
-                pass
+    recognizer: StreamingRecognizer | None = None
 
     try:
         while True:
@@ -53,84 +106,78 @@ async def websocket_asr_endpoint(websocket: WebSocket):
             msg_type = message.get("type", "")
 
             if msg_type == "start":
-                model = message.get("model", "qwen3-asr-flash-realtime")
-                config = MODEL_CONFIG.get(model)
+                model = message.get("model", "fun-asr-realtime")
+                model_cfg = REALTIME_MODELS.get(model)
 
-                if not config:
-                    await websocket.send_json(
-                        {"type": "error", "message": f"不支持的模型: {model}"}
-                    )
+                if not model_cfg:
+                    await websocket.send_json({
+                        "type": "error",
+                        "message": f"不支持的模型: {model}",
+                    })
                     continue
 
-                # 如果已有连接，先关闭
-                if proxy.is_connected:
-                    if upstream_task:
-                        upstream_task.cancel()
-                        try:
-                            await upstream_task
-                        except (asyncio.CancelledError, Exception):
-                            pass
-
-                try:
-                    # 安全模式：先创建新连接，成功后才关闭旧连接
-                    new_proxy = DashScopeWSProxy()
+                # 如果已有识别器，先停止
+                if recognizer:
                     try:
-                        await new_proxy.connect(model)
-                        await proxy.close()  # 新连接成功后才关闭旧的
-                        proxy = new_proxy
-                    except Exception as e:
-                        logger.warning(f"连接语音识别服务失败: {e}")
-                        await new_proxy.close()  # 失败时清理新 proxy
-                        raise
-                    # 启动上游消息监听
-                    upstream_task = asyncio.create_task(upstream_listener())
-                except Exception as e:
-                    await websocket.send_json(
-                        {"type": "error", "message": f"连接语音识别服务失败: {str(e)}"}
-                    )
+                        recognizer.stop()
+                    except Exception:
+                        pass
+                    recognizer = None
+
+                # 创建回调并初始化识别器
+                callback = _WSCallback(websocket)
+                recognizer = StreamingRecognizer(
+                    model=model,
+                    format=model_cfg["format"],
+                    sample_rate=model_cfg["sample_rate"],
+                    callback=callback,
+                )
+                recognizer.start()
+                logger.info(f"[WS ASR] 开始识别, 模型: {model}")
 
             elif msg_type == "audio":
-                if proxy.is_connected and message.get("audio"):
-                    audio_data = message["audio"]
-                    if not isinstance(audio_data, str):
-                        await websocket.send_json(
-                            {"type": "error", "message": "音频数据格式错误，应为 base64 字符串"}
-                        )
+                if recognizer:
+                    audio_data = message.get("audio")
+                    if not audio_data or not isinstance(audio_data, str):
+                        await websocket.send_json({
+                            "type": "error",
+                            "message": "音频数据格式错误，应为 base64 字符串",
+                        })
                         continue
                     if len(audio_data) > WS_AUDIO_CHUNK_SIZE_LIMIT:
-                        await websocket.send_json(
-                            {"type": "error", "message": "音频数据包过大，最大支持 1MB"}
-                        )
+                        await websocket.send_json({
+                            "type": "error",
+                            "message": "音频数据包过大，最大支持 1MB",
+                        })
                         continue
-                    await proxy.send_audio(audio_data)
-
-            elif msg_type == "commit":
-                if proxy.is_connected:
-                    await proxy.commit()
+                    # base64 → bytes
+                    try:
+                        audio_bytes = base64.b64decode(audio_data)
+                    except Exception:
+                        await websocket.send_json({
+                            "type": "error",
+                            "message": "音频 base64 解码失败",
+                        })
+                        continue
+                    recognizer.send_audio_frame(audio_bytes)
 
             elif msg_type in ("stop", "finish"):
-                logger.debug("[Client] 结束识别")
-                if proxy.is_connected:
-                    await proxy.finish()
-                # 等待上游任务处理剩余消息
-                if upstream_task:
+                logger.info("[WS ASR] 客户端请求结束识别")
+                if recognizer:
                     try:
-                        await asyncio.wait_for(upstream_task, timeout=5.0)
-                    except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
-                        pass
-                    upstream_task = None
-                await proxy.close()
-                proxy = DashScopeWSProxy()
+                        recognizer.stop()
+                    except Exception as e:
+                        logger.warning(f"[WS ASR] 停止识别异常: {e}")
+                    recognizer = None
 
     except WebSocketDisconnect:
-        logger.debug("[Client] 断开连接")
+        logger.info("[WS ASR] 客户端断开连接")
     except Exception as e:
-        logger.error(f"[Client] WebSocket 异常: {e}", exc_info=True)
+        logger.error(f"[WS ASR] WebSocket 异常: {e}", exc_info=True)
     finally:
-        if upstream_task:
-            upstream_task.cancel()
+        if recognizer:
             try:
-                await upstream_task
-            except (asyncio.CancelledError, Exception):
+                recognizer.stop()
+            except Exception:
                 pass
-        await proxy.close()
+            recognizer = None

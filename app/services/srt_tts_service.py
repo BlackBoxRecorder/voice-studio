@@ -10,15 +10,11 @@ from io import BytesIO
 
 from pydub import AudioSegment
 
-import dashscope
-from dashscope.audio.tts_v2 import SpeechSynthesizer
-
-from app.config import DASHSCOPE_API_KEY, FILES_DIR
+from app.config import FILES_DIR
+from app.services.dashscope import cosyvoice_tts_realtime as tts_realtime
 from app.services.srt_parser import SrtSegment
 
 logger = logging.getLogger(__name__)
-
-dashscope.api_key = DASHSCOPE_API_KEY
 
 
 class SrtTtsService:
@@ -111,8 +107,11 @@ class SrtTtsService:
             else:
                 model = "cosyvoice-v3-flash"
 
-            synthesizer = SpeechSynthesizer(model=model, voice=voice_id)
-            audio_data = synthesizer.call(text)
+            audio_data, _, _ = tts_realtime.synthesize(
+                text=text,
+                voice=voice_id,
+                model=model,
+            )
 
             if not audio_data:
                 raise ValueError("TTS 合成失败: 未返回音频数据")
