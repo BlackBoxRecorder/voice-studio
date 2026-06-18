@@ -16,7 +16,7 @@ DASHSCOPE_API_BASE = "https://dashscope.aliyuncs.com/api/v1"
 # 302.AI 字幕强制对齐 API
 # 环境变量 API_KEY_302AI（必需），获取方式: https://302.ai → 控制台 → API Key
 ALIGNMENT_API_KEY = os.getenv("API_KEY_302AI")
-ALIGNMENT_API_BASE = "https://api.302.ai"
+ALIGNMENT_API_BASE = "https://api.302ai.cn"
 ALIGNMENT_MODEL = "whisper-v3-turbo"
 ALIGNMENT_VAD_MODEL = "silero"
 ALIGNMENT_ALIGN_MODEL = "tdnn_ffn"
@@ -76,8 +76,7 @@ FILE_TRANSCRIPTION_MODELS = {
 }
 
 # 允许上传的音频格式
-ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3",
-                            ".m4a", ".ogg", ".aac", ".flac", ".webm"}
+ALLOWED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".aac", ".flac", ".webm"}
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024  # 100MB
 
 # TTS 输出文件前缀

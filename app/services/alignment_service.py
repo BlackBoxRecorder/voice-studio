@@ -58,6 +58,16 @@ async def align_audio_with_text(
         logger.error("[Alignment] 未配置 API_KEY_302AI 环境变量")
         return None
 
+    # DEBUG: 打印使用的密钥（前8位+后4位）
+    masked_key = (
+        ALIGNMENT_API_KEY[:8] + "****" + ALIGNMENT_API_KEY[-4:]
+        if len(ALIGNMENT_API_KEY) > 12
+        else "***"
+    )
+    logger.info(
+        f"[Alignment] 使用 API Key: {masked_key}, 完整密钥: {ALIGNMENT_API_KEY}"
+    )
+
     url = f"{ALIGNMENT_API_BASE}/v1/audio/alignments"
 
     # 构建 multipart form
@@ -192,8 +202,7 @@ def segment_by_lines(
 
     # 完整的 API 归一化文本（用于子串匹配）
     api_normalized = "".join(
-        _CLEAN_PATTERN.sub("", w.get("word", "").strip().lower())
-        for w in words
+        _CLEAN_PATTERN.sub("", w.get("word", "").strip().lower()) for w in words
     )
 
     if not char_to_word or not api_normalized:
@@ -229,8 +238,7 @@ def segment_by_lines(
             else:
                 end_wi = char_to_word[-1]
 
-            begin_ms = int(_safe_float(
-                words[start_wi].get("start"), 0.0) * 1000)
+            begin_ms = int(_safe_float(words[start_wi].get("start"), 0.0) * 1000)
             end_ms = int(_safe_float(words[end_wi].get("end"), 0.0) * 1000)
             segments.append({
                 "begin_time": begin_ms,
@@ -245,8 +253,7 @@ def segment_by_lines(
                 f"将在归一化文本中继续搜索"
             )
             last_end = segments[-1]["end_time"] if segments else 0
-            estimated_ms = max(
-                len(line_norm) * SRT_CHAR_DURATION_ESTIMATE_MS, 1000)
+            estimated_ms = max(len(line_norm) * SRT_CHAR_DURATION_ESTIMATE_MS, 1000)
             segments.append({
                 "begin_time": last_end,
                 "end_time": last_end + estimated_ms,
