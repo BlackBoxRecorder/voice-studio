@@ -1,4 +1,4 @@
-"""字幕对齐路由 - 使用 302.AI 强制对齐 API 生成精确时间戳字幕"""
+"""字幕生成路由 — 基于 DashScope Fun-ASR 异步转写生成 SRT 字幕"""
 
 import os
 import logging
@@ -7,20 +7,18 @@ import traceback
 from fastapi import APIRouter, UploadFile, File, Form
 from fastapi.responses import JSONResponse
 
-from app.config import ALIGNMENT_API_KEY, MAX_UPLOAD_SIZE
+from app.config import DASHSCOPE_API_KEY, MAX_UPLOAD_SIZE, ALLOWED_AUDIO_EXTENSIONS
 from app.models import AlignSrtResponse
-from app.services.srt_generator import generate_srt_from_alignment
-from app.services.alignment_service import (
-    align_audio_with_text,
-    extract_segments,
-    segment_by_lines,
+from app.services.srt_generator import generate_srt_from_funasr
+from app.services.funasr_service import (
+    submit_transcription,
+    wait_transcription,
+    fetch_result,
 )
+from app.services.oss_service import upload_to_oss
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["subtitle"])
-
-# 仅允许 mp3 格式
-ALLOWED_AUDIO_EXTENSION = ".mp3"
 
 
 def _error_response(error: str) -> JSONResponse:
@@ -33,38 +31,40 @@ def _error_response(error: str) -> JSONResponse:
 @router.post("/subtitle/align")
 async def subtitle_align(
     audio: UploadFile = File(...),
-    text_lines: str = Form(...),
+    text_lines: str = Form(""),
+    diarization: bool = Form(False),
+    speaker_first: str = Form(""),
+    speaker_second: str = Form(""),
 ):
-    """使用 302.AI 强制对齐 API 生成字幕（推荐方式，时间戳更精准）
+    """使用 Fun-ASR 异步转写生成字幕（支持可选说话人分离）
 
-    跳过 ASR 识别步骤，直接将正确文案与音频做强制对齐，
-    获取精确的词级/句级时间戳后生成 SRT 字幕。
+    将音频文件上传到 OSS，通过 DashScope Fun-ASR 异步转写获取时间戳，
+    可选使用用户提供的参考文案进行字符级分段匹配。
 
     Args:
-        audio: 音频文件（仅支持 .mp3）
-        text_lines: 文案文本，多行用 \\n 分隔，每行对应一条字幕
+        audio: 音频文件（支持 mp3/wav/m4a/ogg/aac/flac/webm）
+        text_lines: 参考文案文本，多行用 \\n 分隔，每行对应一条字幕（可选）
+        diarization: 是否启用说话人分离（默认 false）
+        speaker_first: 说话人 1 的名称（可选）
+        speaker_second: 说话人 2 的名称（可选）
 
     Returns:
         JSON: { success, srt_content, segments, error }
     """
-    # ---- 尽早检查关键配置 ----
-    if not ALIGNMENT_API_KEY:
-        return _error_response("未配置 API_KEY_302AI，字幕对齐功能不可用")
+    # ---- 校验 DASHSCOPE_API_KEY ----
+    if not DASHSCOPE_API_KEY:
+        return _error_response("未配置 DASHSCOPE_API_KEY，字幕生成功能不可用")
 
-    # ---- 校验音频文件类型 ----
+    # ---- 校验音频文件 ----
     if not audio.filename:
         return _error_response("未提供音频文件")
 
     ext = os.path.splitext(audio.filename)[1].lower()
-    if ext != ALLOWED_AUDIO_EXTENSION:
+    if ext not in ALLOWED_AUDIO_EXTENSIONS:
         return _error_response(
-            f"不支持的音频格式: {ext}，仅支持 {ALLOWED_AUDIO_EXTENSION}"
+            f"不支持的音频格式: {ext}，"
+            f"支持: {', '.join(sorted(ALLOWED_AUDIO_EXTENSIONS))}"
         )
-
-    # ---- 解析文本行 ----
-    lines = [line.strip() for line in text_lines.split("\n") if line.strip()]
-    if not lines:
-        return _error_response("文案文本不能为空")
 
     # ---- 读取并校验文件大小 ----
     audio_data = await audio.read()
@@ -76,50 +76,60 @@ async def subtitle_align(
             f"超过限制 ({MAX_UPLOAD_SIZE / 1024 / 1024:.0f}MB)"
         )
 
-    mime_type = "audio/mpeg"  # mp3 的 MIME 类型
+    # ---- 解析文本行（可选） ----
+    lines: list[str] | None = None
+    if text_lines.strip():
+        lines = [line.strip() for line in text_lines.split("\n") if line.strip()]
+        if not lines:
+            lines = None
 
-    # 将 text_lines 拼接为完整参考文本供对齐引擎使用
-    reference_text = " ".join(lines)
     logger.info(
-        f"[Subtitle] 开始强制对齐: file={audio.filename}, "
-        f"lines={len(lines)}, chars={len(reference_text)}"
+        f"[Subtitle] 开始字幕生成: file={audio.filename}, "
+        f"lines={len(lines) if lines else 0}, diarization={diarization}"
     )
 
     try:
-        # 调用 302.AI 对齐 API
-        alignment_result = await align_audio_with_text(
-            audio_data=audio_data,
-            filename=audio.filename,
-            reference_text=reference_text,
-            mime_type=mime_type,
+        # ---- 1. 上传音频到 OSS 获取公网 URL ----
+        try:
+            audio_url = upload_to_oss(audio_data, ext)
+        except RuntimeError as e:
+            return _error_response(f"OSS 上传失败，请检查 OSS 配置: {e}")
+
+        logger.info(f"[Subtitle] 音频已上传到 OSS: {audio_url[:80]}...")
+
+        # ---- 2. 提交 Fun-ASR 转写任务 ----
+        try:
+            task_id = submit_transcription(audio_url, diarization=diarization)
+        except RuntimeError as e:
+            return _error_response(f"Fun-ASR 任务提交失败: {e}")
+
+        # ---- 3. 等待转写完成 ----
+        try:
+            transcription_url = wait_transcription(task_id)
+        except RuntimeError as e:
+            return _error_response(f"Fun-ASR 转写失败: {e}")
+
+        # ---- 4. 下载转写结果 ----
+        try:
+            result_data = fetch_result(transcription_url)
+        except Exception as e:
+            logger.error(f"[Subtitle] 下载转写结果失败: {e}")
+            return _error_response(f"下载转写结果失败: {e}")
+
+        # ---- 5. 生成 SRT ----
+        srt_content, segments = generate_srt_from_funasr(
+            result=result_data,
+            text_lines=lines,
+            diarization=diarization,
+            speaker_first=speaker_first.strip() or None,
+            speaker_second=speaker_second.strip() or None,
         )
 
-        if not alignment_result:
-            return _error_response(
-                "强制对齐API调用失败，请检查 API_KEY_302AI 配置或网络连接"
-            )
-
-        # 当用户提供了文本行且 API 返回了词级时间戳时，
-        # 优先使用词级时间戳 + 用户文本行进行精确分段；
-        # 否则使用 API 返回的片段
-        words = alignment_result.get("words", [])
-        if lines and words:
-            logger.info(
-                f"[Subtitle] 使用词级时间戳 + 用户文本行进行精确分段，"
-                f"lines={len(lines)}, words={len(words)}"
-            )
-            segments = segment_by_lines(lines, words)
-        else:
-            segments = extract_segments(alignment_result)
-
-        if not segments:
-            return _error_response("对齐结果中无有效片段")
-
-        # 生成 SRT
-        srt_content = generate_srt_from_alignment(segments)
+        if not srt_content:
+            return _error_response("转写结果中无有效内容，请检查音频是否包含语音")
 
         logger.info(
-            f"[Subtitle] 对齐字幕生成完成: segments={len(segments)}, "
+            f"[Subtitle] 字幕生成完成: segments={len(segments)}, "
             f"srt_chars={len(srt_content)}"
         )
 
@@ -130,6 +140,7 @@ async def subtitle_align(
                 segments=segments,
             ).model_dump()
         )
+
     except Exception:
-        logger.error(f"[Subtitle] 对齐过程异常:\n{traceback.format_exc()}")
-        return _error_response("对齐过程发生内部错误，请稍后重试")
+        logger.error(f"[Subtitle] 字幕生成过程异常:\n{traceback.format_exc()}")
+        return _error_response("字幕生成发生内部错误，请稍后重试")

@@ -13,14 +13,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DASHSCOPE_API_KEY = os.getenv("DASHSCOPE_API_KEY", "")
 DASHSCOPE_API_BASE = "https://dashscope.aliyuncs.com/api/v1"
 
-# 302.AI 字幕强制对齐 API
-# 环境变量 API_KEY_302AI（必需），获取方式: https://302.ai → 控制台 → API Key
-ALIGNMENT_API_KEY = os.getenv("API_KEY_302AI")
-ALIGNMENT_API_BASE = "https://api.302ai.cn"
-ALIGNMENT_MODEL = "whisper-v3-turbo"
-ALIGNMENT_VAD_MODEL = "silero"
-ALIGNMENT_ALIGN_MODEL = "tdnn_ffn"
-
 # DashScope WebSocket URLs
 DASHSCOPE_REALTIME_URL = "wss://dashscope.aliyuncs.com/api-ws/v1/realtime"
 DASHSCOPE_INFERENCE_URL = "wss://dashscope.aliyuncs.com/api-ws/v1/inference"

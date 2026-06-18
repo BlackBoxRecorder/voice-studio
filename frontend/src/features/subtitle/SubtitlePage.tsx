@@ -1,18 +1,21 @@
-import { useState, useRef, useCallback } from 'preact/hooks';
-import { useAppContext } from '../../context/AppContext';
-import { alignSubtitle } from '../../services/subtitle';
-import { AudioUploader } from './AudioUploader';
-import { TextUploader } from './TextUploader';
-import { SubtitlePreview } from './SubtitlePreview';
+import { useState, useRef, useCallback } from "preact/hooks";
+import { useAppContext } from "../../context/AppContext";
+import { alignSubtitle } from "../../services/subtitle";
+import { AudioUploader } from "./AudioUploader";
+import { TextUploader } from "./TextUploader";
+import { SubtitlePreview } from "./SubtitlePreview";
 
 export function SubtitlePage() {
   const { toast } = useAppContext();
 
   const [textLines, setTextLines] = useState<string[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [statusText, setStatusText] = useState('');
-  const [statusClass, setStatusClass] = useState('');
+  const [statusText, setStatusText] = useState("");
+  const [statusClass, setStatusClass] = useState("");
   const [srtContent, setSrtContent] = useState<string | null>(null);
+  const [diarization, setDiarization] = useState(false);
+  const [speakerFirst, setSpeakerFirst] = useState("");
+  const [speakerSecond, setSpeakerSecond] = useState("");
   const audioFileRef = useRef<File | null>(null);
 
   const handleAudioSelected = useCallback((file: File | null) => {
@@ -25,40 +28,44 @@ export function SubtitlePage() {
 
   const handleAlign = async () => {
     if (!audioFileRef.current) {
-      toast.show('请先选择音频文件');
-      return;
-    }
-    if (textLines.length === 0) {
-      toast.show('请先上传文案文本文件');
+      toast.show("请先选择音频文件");
       return;
     }
 
     setIsProcessing(true);
     setSrtContent(null);
-    setStatusClass('status-indicator processing');
-    setStatusText('正在使用 AI 强制对齐，获取精确时间戳...');
+    setStatusClass("status-indicator processing");
+    setStatusText("正在提交 Fun-ASR 转写任务...");
 
     const startTime = Date.now();
     const progressInterval = setInterval(() => {
       const elapsed = Math.floor((Date.now() - startTime) / 1000);
-      setStatusText(`正在使用 AI 强制对齐... (${elapsed}s)`);
+      setStatusText(`正在等待 Fun-ASR 转写完成... (${elapsed}s)`);
     }, 1000);
 
     try {
-      const result = await alignSubtitle(audioFileRef.current, textLines);
+      const result = await alignSubtitle(
+        audioFileRef.current,
+        textLines.length > 0 ? textLines : undefined,
+        diarization,
+        speakerFirst,
+        speakerSecond,
+      );
       if (result.success && result.srt_content) {
         setSrtContent(result.srt_content);
-        setStatusText('AI 强制对齐完成 ✓');
-        setStatusClass('status-indicator success');
-        toast.show('字幕对齐完成');
+        setStatusText("字幕生成完成 ✓");
+        setStatusClass("status-indicator success");
+        toast.show("字幕生成完成");
       } else {
-        throw new Error(result.error || '对齐失败，未返回有效结果');
+        throw new Error(result.error || "字幕生成失败，未返回有效结果");
       }
     } catch (err) {
-      console.error('[Subtitle Align] 对齐失败:', err);
-      setStatusText('对齐失败');
-      setStatusClass('status-indicator error');
-      toast.show('对齐失败: ' + (err instanceof Error ? err.message : String(err)));
+      console.error("[Subtitle] 字幕生成失败:", err);
+      setStatusText("字幕生成失败");
+      setStatusClass("status-indicator error");
+      toast.show(
+        "字幕生成失败: " + (err instanceof Error ? err.message : String(err)),
+      );
     } finally {
       clearInterval(progressInterval);
       setIsProcessing(false);
@@ -67,30 +74,30 @@ export function SubtitlePage() {
 
   const handleDownload = () => {
     if (!srtContent) {
-      toast.show('没有可下载的字幕数据，请先执行对齐');
+      toast.show("没有可下载的字幕数据，请先执行对齐");
       return;
     }
 
-    let filename = 'subtitle.srt';
+    let filename = "subtitle.srt";
     if (audioFileRef.current) {
-      const baseName = audioFileRef.current.name.replace(/\.[^/.]+$/, '');
-      filename = baseName + '.srt';
+      const baseName = audioFileRef.current.name.replace(/\.[^/.]+$/, "");
+      filename = baseName + ".srt";
     }
 
     // UTF-8 BOM for Windows compatibility
     const bom = new Uint8Array([0xef, 0xbb, 0xbf]);
     const blob = new Blob([bom, srtContent], {
-      type: 'text/plain;charset=utf-8',
+      type: "text/plain;charset=utf-8",
     });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
     a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.show('SRT 文件已下载');
+    toast.show("SRT 文件已下载");
   };
 
   return (
@@ -103,7 +110,7 @@ export function SubtitlePage() {
 
       {/* 操作区 */}
       <div class="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-4 mb-4">
           <button
             onClick={handleAlign}
             disabled={isProcessing}
@@ -122,14 +129,59 @@ export function SubtitlePage() {
                 d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"
               />
             </svg>
-            开始对齐
+            开始生成字幕
           </button>
           <div class="flex items-center gap-2">
-            {statusText && (
-              <div class={statusClass} />
-            )}
+            {statusText && <div class={statusClass} />}
             <span class="text-xs text-gray-500">{statusText}</span>
           </div>
+        </div>
+
+        {/* 说话人分离选项 */}
+        <div class="border-t border-gray-100 pt-4 space-y-3">
+          <label class="flex items-center gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={diarization}
+              onChange={(e) =>
+                setDiarization((e.target as HTMLInputElement).checked)
+              }
+              class="w-4 h-4 text-primary-600 rounded border-gray-300 focus:ring-primary-500"
+            />
+            <span class="text-sm text-gray-700">启用说话人分离</span>
+          </label>
+          {diarization && (
+            <div class="grid grid-cols-2 gap-3 ml-7">
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">
+                  说话人 1 名称
+                </label>
+                <input
+                  type="text"
+                  value={speakerFirst}
+                  onInput={(e) =>
+                    setSpeakerFirst((e.target as HTMLInputElement).value)
+                  }
+                  placeholder="如：主持人"
+                  class="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-400"
+                />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-500 mb-1">
+                  说话人 2 名称
+                </label>
+                <input
+                  type="text"
+                  value={speakerSecond}
+                  onInput={(e) =>
+                    setSpeakerSecond((e.target as HTMLInputElement).value)
+                  }
+                  placeholder="如：嘉宾"
+                  class="w-full px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-400"
+                />
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

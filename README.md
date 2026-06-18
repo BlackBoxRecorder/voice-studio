@@ -1,6 +1,6 @@
 # DashScope Audio
 
-基于阿里云百炼 DashScope 和 302.AI 的语音处理平台，提供语音转文字、文字转语音、声音克隆和字幕对齐等功能。
+基于阿里云百炼 DashScope 的语音处理平台，提供语音转文字、文字转语音、声音克隆和字幕生成等功能。
 
 ![版本](https://img.shields.io/badge/version-1.0.0-blue)
 ![Python](https://img.shields.io/badge/python-3.12+-green)
@@ -30,18 +30,19 @@
 - **状态轮询**：自动轮询音色训练状态，实时反馈训练进度
 - **音色列表**：分页查询所有已创建的音色
 
-### 字幕对齐
+### 字幕生成
 
-- **强制对齐**：基于 302.AI 音频强制对齐技术，将文案与音频精确对齐
+- **Fun-ASR 转写**：基于 DashScope Fun-ASR 异步转写，自动生成带时间戳字幕
+- **文本匹配分段**：可选上传参考文案，通过字符级匹配获得更精准的分段
+- **说话人分离**：可选启用说话人分离，区分并标记不同说话人
 - **SRT 格式**：生成标准 SRT 字幕文件，兼容主流播放器
 - **实时预览**：在线预览字幕效果，确认后下载
-- **UTF-8 BOM**：确保 Windows 播放器正确显示中文
 
 ## 技术栈
 
 - **后端**: FastAPI + Python 3.12+
 - **前端**: 原生 JavaScript + Tailwind CSS
-- **AI 服务**: 阿里云 DashScope (Qwen ASR / Fun-ASR / CosyVoice) + 302.AI (字幕强制对齐)
+- **AI 服务**: 阿里云 DashScope (Qwen ASR / Fun-ASR / CosyVoice)
 - **文件存储**: 阿里云 OSS
 
 ## 快速开始
@@ -51,7 +52,7 @@
 - Python >= 3.12
 - [uv](https://docs.astral.sh/uv/) 包管理器
 - 阿里云账号及 [DashScope API Key](https://help.aliyun.com/zh/dashscope/developer-reference/activate-dashscope-and-create-an-api-key)
-- （可选）[302.AI](https://302.ai) 账号用于字幕对齐功能
+- 阿里云 OSS 配置（字幕生成和声音克隆需要）
 
 ### 安装
 
@@ -80,11 +81,7 @@ cp .env.example .env
 # DashScope API Key (必填)
 DASHSCOPE_API_KEY=your_dashscope_api_key
 
-# 302.AI API Key (字幕对齐功能必需)
-# 获取方式: https://302.ai → 控制台 → API Key
-API_KEY_302AI=your_api_key_302ai
-
-# 阿里云 OSS 配置 (用于声音克隆上传参考音频)
+# 阿里云 OSS 配置 (用于文件上传: 字幕生成、声音克隆)
 OSS_ENDPOINT=your_oss_endpoint
 OSS_REGION=your_oss_region
 OSS_BUCKET=your_oss_bucket
@@ -133,7 +130,7 @@ uv run dash-audio
 | `/api/voice-enroll/{voice_id}/poll-status` | GET | 轮询音色状态 |
 | `/api/voice-enroll/{voice_id}` | PUT | 更新音色 |
 | `/api/voice-enroll/{voice_id}` | DELETE | 删除音色 |
-| `/api/subtitle/align` | POST | 302.AI 强制对齐生成字幕 |
+| `/api/subtitle/align` | POST | Fun-ASR 异步转写生成字幕 |
 | `/ws/asr` | WebSocket | 实时语音识别 |
 
 ## 项目结构
@@ -149,9 +146,9 @@ dash-audio/
 │   │   ├── subtitle.py       # 字幕生成
 │   │   └── upload.py         # 文件上传
 │   ├── services/             # 业务逻辑
-│   │   ├── alignment_service.py    # 302.AI 强制对齐服务
 │   │   ├── dashscope_ws.py         # DashScope WebSocket 客户端
 │   │   ├── file_transcription.py   # 文件转写服务
+│   │   ├── funasr_service.py       # Fun-ASR 异步转写服务
 │   │   ├── oss_service.py          # OSS 上传服务
 │   │   └── srt_generator.py        # SRT 字幕生成
 │   ├── config.py             # 配置管理
@@ -231,20 +228,20 @@ dash-audio/
 3. 等待音色训练完成（通常几分钟）
 4. 在 TTS 中选择该音色进行合成
 
-### 4. 字幕对齐
+### 4. 字幕生成
 
-1. 上传音频文件（仅支持 .mp3）
-2. 上传文案文本文件（.txt，每行对应一条字幕）
-3. 点击"开始对齐"，AI 会自动将文案与音频时间轴精确对齐
-4. 预览并下载 SRT 字幕文件
+1. 上传音频文件（支持 mp3/wav/m4a/ogg/aac/flac/webm）
+2. （可选）上传参考文案文本文件（.txt，每行对应一条字幕）
+3. 可选启用说话人分离并设置说话人名称
+4. 点击"开始生成字幕"，Fun-ASR 自动转写并生成 SRT
+5. 预览并下载 SRT 字幕文件
 
-> 字幕对齐功能需要配置 **API_KEY_302AI** 环境变量，否则该功能无法使用。
+> 字幕生成功能需要配置 **OSS** 环境变量，用于上传音频文件。
 
 ## 注意事项
 
 - **DashScope API Key** 是必填项，需要在阿里云控制台获取
-- **API_KEY_302AI** 是字幕对齐功能的必备项，需要在 302.AI 控制台获取
-- **OSS 配置** 仅在声音克隆功能时需要，用于上传参考音频
+- **OSS 配置** 是字幕生成和声音克隆功能的必备项，用于上传文件
 - 实时语音识别需要浏览器支持 Web Audio API 和 WebSocket
 - 音频文件转写支持的最大文件大小为 100MB
 - 建议使用 Chrome、Edge、Firefox 等现代浏览器

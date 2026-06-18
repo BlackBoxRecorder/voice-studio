@@ -1,11 +1,19 @@
-import { useState, useCallback } from 'preact/hooks';
-import { useAppContext } from '../../context/AppContext';
-import { MAX_FILE_SIZE } from '../../config';
-import { formatFileSize } from '../../utils';
-import { setupDragAndDrop } from '../../utils';
-import { useRef, useEffect } from 'preact/hooks';
+import { useState, useCallback } from "preact/hooks";
+import { useAppContext } from "../../context/AppContext";
+import { MAX_FILE_SIZE } from "../../config";
+import { formatFileSize } from "../../utils";
+import { setupDragAndDrop } from "../../utils";
+import { useRef, useEffect } from "preact/hooks";
 
-const ALLOWED_EXTENSIONS = ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac', '.webm'];
+const ALLOWED_EXTENSIONS = [
+  ".mp3",
+  ".wav",
+  ".m4a",
+  ".ogg",
+  ".aac",
+  ".flac",
+  ".webm",
+];
 
 interface AudioUploaderProps {
   onFileSelected: (file: File | null) => void;
@@ -20,13 +28,13 @@ export function AudioUploader({ onFileSelected }: AudioUploaderProps) {
 
   const handleFile = useCallback(
     (file: File) => {
-      const ext = '.' + file.name.split('.').pop()?.toLowerCase();
+      const ext = "." + file.name.split(".").pop()?.toLowerCase();
       if (!ALLOWED_EXTENSIONS.includes(ext)) {
-        toast.show('不支持的文件格式，请选择 mp3/wav/m4a/ogg/aac/flac/webm');
+        toast.show("不支持的文件格式，请选择 mp3/wav/m4a/ogg/aac/flac/webm");
         return;
       }
       if (file.size > MAX_FILE_SIZE) {
-        toast.show('文件大小超过 100MB 限制');
+        toast.show("文件大小超过 100MB 限制");
         return;
       }
       setFileName(`${file.name} (${formatFileSize(file.size)})`);
@@ -38,7 +46,11 @@ export function AudioUploader({ onFileSelected }: AudioUploaderProps) {
 
   useEffect(() => {
     if (!dropZoneRef.current || !fileInputRef.current) return;
-    return setupDragAndDrop(dropZoneRef.current, fileInputRef.current, handleFile);
+    return setupDragAndDrop(
+      dropZoneRef.current,
+      fileInputRef.current,
+      handleFile,
+    );
   }, [handleFile]);
 
   return (
@@ -53,7 +65,7 @@ export function AudioUploader({ onFileSelected }: AudioUploaderProps) {
         />
         <div
           ref={dropZoneRef}
-          class={`border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:border-primary-400 transition-colors bg-white h-full ${isActive ? 'file-zone-active' : ''}`}
+          class={`border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:border-primary-400 transition-colors bg-white h-full ${isActive ? "file-zone-active" : ""}`}
         >
           <svg
             class="w-8 h-8 text-gray-400 mb-2"
@@ -69,7 +81,7 @@ export function AudioUploader({ onFileSelected }: AudioUploaderProps) {
             />
           </svg>
           <span class="text-sm text-gray-500">
-            {fileName || '点击选择或拖拽音频文件'}
+            {fileName || "点击选择或拖拽音频文件"}
           </span>
           <span class="text-xs text-gray-400 mt-1">
             支持 mp3/wav/m4a/ogg/aac/flac/webm，最大 100MB
