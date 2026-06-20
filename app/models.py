@@ -1,6 +1,6 @@
 """Pydantic 请求/响应模型"""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class AudioToTextRequest(BaseModel):
@@ -20,13 +20,13 @@ class UpdateVoiceRequest(BaseModel):
 class CustomVoiceSynthesisRequest(BaseModel):
     text: str
     voice_id: str
-    target_model: str = "cosyvoice-v3-plus"
+    instruction: str | None = Field(default=None, max_length=100)
 
 
 class BasicSynthesisRequest(BaseModel):
     text: str
     voice: str = "longanyang"
-    model: str = "cosyvoice-v3-flash"
+    rate: float = Field(default=1.0, ge=0.5, le=2.0)
 
 
 class AlignSrtResponse(BaseModel):

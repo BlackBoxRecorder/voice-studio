@@ -1,17 +1,17 @@
 /** 工具函数 */
 
 export function escapeHtml(text: string): string {
-  const div = document.createElement('div');
+  const div = document.createElement("div");
   div.textContent = text;
   return div.innerHTML;
 }
 
 export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 Bytes';
+  if (bytes === 0) return "0 Bytes";
   const k = 1024;
-  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const sizes = ["Bytes", "KB", "MB", "GB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 }
 
 export function formatDuration(ms: number): string {
@@ -19,7 +19,7 @@ export function formatDuration(ms: number): string {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
 export function formatTime(ms: number): string {
@@ -27,7 +27,7 @@ export function formatTime(ms: number): string {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
 export function floatToInt16(floatArray: Float32Array): Int16Array {
@@ -41,7 +41,7 @@ export function floatToInt16(floatArray: Float32Array): Int16Array {
 
 export function int16ToBase64(int16Array: Int16Array): string {
   const bytes = new Uint8Array(int16Array.buffer);
-  let binary = '';
+  let binary = "";
   for (let i = 0; i < bytes.byteLength; i++) {
     binary += String.fromCharCode(bytes[i]);
   }
@@ -81,18 +81,16 @@ function levenshteinDistance(str1: string, str2: string): number {
 }
 
 export function normalizePunctuation(text: string): string {
-  if (text.endsWith('\u{ff0c}')) {
-    text = text.slice(0, -1) + '\u{3002}';
+  if (text.endsWith("\u{ff0c}")) {
+    text = text.slice(0, -1) + "\u{3002}";
   }
-  if (text.endsWith(',')) {
-    text = text.slice(0, -1) + '\u{3002}';
+  if (text.endsWith(",")) {
+    text = text.slice(0, -1) + "\u{3002}";
   }
   const lastChar = text[text.length - 1];
-  const hasEndingPunctuation = /[\u{3002}\u{ff01}\u{ff1f}.!?]/u.test(
-    lastChar,
-  );
+  const hasEndingPunctuation = /[\u{3002}\u{ff01}\u{ff1f}.!?]/u.test(lastChar);
   if (!hasEndingPunctuation && text.length > 0) {
-    text += '\u{3002}';
+    text += "\u{3002}";
   }
   return text;
 }
@@ -114,7 +112,7 @@ export function setupDragAndDrop(
   dropZone: HTMLElement,
   fileInput: HTMLInputElement,
   onFileSelected: (file: File) => void,
-  activeClass = 'border-primary-400',
+  activeClass = "border-primary-400",
 ): () => void {
   const handleClick = () => fileInput.click();
 
@@ -142,24 +140,24 @@ export function setupDragAndDrop(
     }
   };
 
-  dropZone.addEventListener('click', handleClick);
-  dropZone.addEventListener('dragover', handleDragOver);
-  dropZone.addEventListener('dragleave', handleDragLeave);
-  dropZone.addEventListener('drop', handleDrop);
-  fileInput.addEventListener('change', handleInputChange);
+  dropZone.addEventListener("click", handleClick);
+  dropZone.addEventListener("dragover", handleDragOver);
+  dropZone.addEventListener("dragleave", handleDragLeave);
+  dropZone.addEventListener("drop", handleDrop);
+  fileInput.addEventListener("change", handleInputChange);
 
   return () => {
-    dropZone.removeEventListener('click', handleClick);
-    dropZone.removeEventListener('dragover', handleDragOver);
-    dropZone.removeEventListener('dragleave', handleDragLeave);
-    dropZone.removeEventListener('drop', handleDrop);
-    fileInput.removeEventListener('change', handleInputChange);
+    dropZone.removeEventListener("click", handleClick);
+    dropZone.removeEventListener("dragover", handleDragOver);
+    dropZone.removeEventListener("dragleave", handleDragLeave);
+    dropZone.removeEventListener("drop", handleDrop);
+    fileInput.removeEventListener("change", handleInputChange);
   };
 }
 
 /** 合并转录文本（去重叠叠拼接） */
 export function mergeTranscriptText(data: { text: string }[]): string {
-  if (data.length === 0) return '';
+  if (data.length === 0) return "";
   if (data.length === 1) return data[0].text;
 
   let result = data[0].text;
@@ -181,11 +179,24 @@ export function mergeTranscriptText(data: { text: string }[]): string {
     }
 
     if (overlapLength === 0) {
-      result += ' ' + currentText;
+      result += " " + currentText;
     } else {
       result += currentText.slice(overlapLength);
     }
   }
 
   return result;
+}
+
+// CJK 汉字 Unicode 范围（与后端 app/utils.py 一致）
+const CJK_RE =
+  /[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff\u2e80-\u2eff\u3000-\u303f\u31c0-\u31ef\u2f00-\u2fdf\u2ff0-\u2fff\ua000-\ua48f\ua490-\ua4cf\uac00-\ud7af]/;
+
+/** 加权字符计数：CJK 汉字 = 2，其他 = 1 */
+export function weightedCharCount(text: string): number {
+  let count = 0;
+  for (const ch of text) {
+    count += CJK_RE.test(ch) ? 2 : 1;
+  }
+  return count;
 }

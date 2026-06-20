@@ -10,7 +10,7 @@ from app.models import (
     CustomVoiceSynthesisRequest,
     SrtSynthesisResponse,
 )
-from app.utils import handle_exceptions
+from app.utils import handle_exceptions, weighted_char_count
 from app.services.srt_parser import parse_srt
 from app.services.srt_tts_service import SrtTtsService, save_audio_file
 from app.services.dashscope import cosyvoice_tts
@@ -33,7 +33,8 @@ def basic_synthesis(request: BasicSynthesisRequest):
     result = cosyvoice_tts.synthesize(
         text=request.text,
         voice=request.voice,
-        model=request.model,
+        model="cosyvoice-v3-flash",
+        rate=request.rate,
     )
 
     return JSONResponse(
@@ -50,6 +51,7 @@ async def srt_synthesis(
     srt_file: UploadFile = File(...),
     voice_id: str = Form(...),
     voice_type: str = Form("basic"),
+    rate: float = Form(1.0),
 ):
     """根据 SRT 字幕文件合成语音
 
@@ -90,6 +92,7 @@ async def srt_synthesis(
             srt_segments=srt_segments,
             voice_id=voice_id,
             voice_type=voice_type,
+            rate=rate,
         )
     except ValueError as e:
         return JSONResponse(
@@ -136,15 +139,24 @@ def custom_voice_synthesis(request: CustomVoiceSynthesisRequest):
     """使用自定义音色将文本转音频
 
     Args:
-        request: 合成请求，包含 text(文本), voice_id(音色ID), target_model(目标模型)
+        request: 合成请求，包含 text(文本), voice_id(音色ID), instruction(声音指令)
 
     Returns:
         包含 audio_url, audio_id, expires_at 的 JSON 响应
     """
+    # 加权字符数校验
+    if request.instruction:
+        if weighted_char_count(request.instruction) > 100:
+            return JSONResponse(
+                content={"error": "指令文本超过 100 字符限制"},
+                status_code=422,
+            )
+
     result = cosyvoice_tts.synthesize(
         text=request.text,
         voice=request.voice_id,
-        model=request.target_model,
+        model="cosyvoice-v3.5-flash",
+        instruction=request.instruction or None,
     )
 
     return JSONResponse(

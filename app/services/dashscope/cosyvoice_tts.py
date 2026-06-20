@@ -62,6 +62,7 @@ def synthesize(
     pitch: float = 1.0,
     enable_ssml: bool = False,
     language_hints: list[str] | None = None,
+    instruction: str | None = None,
     **params,
 ) -> dict:
     """非流式语音合成（HTTP 方式），返回音频 URL。
@@ -77,6 +78,7 @@ def synthesize(
         pitch: 音调 [0.5, 2.0]，默认 1.0
         enable_ssml: 是否启用 SSML
         language_hints: 目标语言提示列表
+        instruction: 声音风格自然语言指令
         **params: 其他参数 (bit_rate, word_timestamp_enabled 等)
 
     Returns:
@@ -89,6 +91,8 @@ def synthesize(
     extra_params = {}
     if language_hints:
         extra_params["language_hints"] = language_hints
+    if instruction:
+        extra_params["instruction"] = instruction
     extra_params.update(params)
 
     result = HttpSpeechSynthesizer.call(
@@ -123,6 +127,7 @@ def synthesize_stream(
     pitch: float = 1.0,
     enable_ssml: bool = False,
     language_hints: list[str] | None = None,
+    instruction: str | None = None,
     **params,
 ) -> Iterator[bytes]:
     """流式语音合成（HTTP 方式），返回音频数据分片迭代器。
@@ -140,6 +145,7 @@ def synthesize_stream(
         pitch: 音调
         enable_ssml: 是否启用 SSML
         language_hints: 目标语言提示
+        instruction: 声音风格自然语言指令
         **params: 其他参数
 
     Yields:
@@ -152,6 +158,8 @@ def synthesize_stream(
     extra_params = {}
     if language_hints:
         extra_params["language_hints"] = language_hints
+    if instruction:
+        extra_params["instruction"] = instruction
     extra_params.update(params)
 
     stream_result = HttpSpeechSynthesizer.call(

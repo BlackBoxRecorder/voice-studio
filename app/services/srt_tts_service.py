@@ -29,6 +29,7 @@ class SrtTtsService:
         srt_segments: list[SrtSegment],
         voice_id: str,
         voice_type: str = "basic",
+        rate: float = 1.0,
     ) -> tuple[bytes, int, int]:
         """合成 SRT 字幕为语音
 
@@ -36,6 +37,7 @@ class SrtTtsService:
             srt_segments: SRT 片段列表
             voice_id: 音色 ID
             voice_type: 音色类型 (basic/custom)
+            rate: 语速 [0.5, 2.0]，默认 1.0
 
         Returns:
             tuple: (MP3 音频数据, 总时长ms, 片段数量)
@@ -55,7 +57,9 @@ class SrtTtsService:
             )
 
             # 1. 合成单个片段
-            segment_audio = self._synthesize_segment(segment.text, voice_id, voice_type)
+            segment_audio = self._synthesize_segment(
+                segment.text, voice_id, voice_type, rate
+            )
 
             # 2. 填充静音到目标时长
             target_duration = segment.end_ms - segment.start_ms
@@ -86,6 +90,7 @@ class SrtTtsService:
         text: str,
         voice_id: str,
         voice_type: str,
+        rate: float = 1.0,
     ) -> AudioSegment:
         """合成单个文本片段
 
@@ -93,6 +98,7 @@ class SrtTtsService:
             text: 要合成的文本
             voice_id: 音色 ID
             voice_type: 音色类型 (basic/custom)
+            rate: 语速 [0.5, 2.0]
 
         Returns:
             pydub AudioSegment 对象
@@ -103,7 +109,7 @@ class SrtTtsService:
         try:
             # 根据音色类型选择模型
             if voice_type == "custom":
-                model = "cosyvoice-v3-plus"
+                model = "cosyvoice-v3.5-flash"
             else:
                 model = "cosyvoice-v3-flash"
 
@@ -111,6 +117,7 @@ class SrtTtsService:
                 text=text,
                 voice=voice_id,
                 model=model,
+                rate=rate,
             )
 
             if not audio_data:
