@@ -24,14 +24,24 @@ REALTIME_MODELS = {
 
 
 class _WSCallback(RecognitionCallback):
-    """WebSocket 识别回调 — 将 SDK 结果转发给前端"""
+    """WebSocket 识别回调 — 将 SDK 结果转发给前端
+
+    SDK 的 Recognition 类在独立线程中回调本类方法，因此不能直接使用
+    asyncio.create_task()，必须通过 run_coroutine_threadsafe() 将协程
+    调度到主事件循环中执行。
+    """
 
     def __init__(self, websocket: WebSocket):
         self._ws = websocket
+        self._loop = asyncio.get_running_loop()
+
+    def _schedule(self, coro):
+        """将协程安全调度到主事件循环（兼容跨线程回调）"""
+        return asyncio.run_coroutine_threadsafe(coro, self._loop)
 
     def on_open(self) -> None:
         logger.info("[WS ASR] 识别连接已建立")
-        asyncio.create_task(
+        self._schedule(
             self._safe_send({"type": "connected", "message": "已连接到语音识别服务"})
         )
 
@@ -40,14 +50,14 @@ class _WSCallback(RecognitionCallback):
 
     def on_complete(self) -> None:
         logger.info("[WS ASR] 识别完成")
-        asyncio.create_task(
+        self._schedule(
             self._safe_send({"type": "finished", "message": "识别任务已完成"})
         )
 
     def on_error(self, result: RecognitionResult) -> None:
         error_msg = result.message if hasattr(result, "message") else str(result)
         logger.error(f"[WS ASR] 识别错误: {error_msg}")
-        asyncio.create_task(
+        self._schedule(
             self._safe_send({"type": "error", "message": f"语音识别错误: {error_msg}"})
         )
 
@@ -59,7 +69,7 @@ class _WSCallback(RecognitionCallback):
 
         if RecognitionResult.is_sentence_end(sentence):
             # 最终结果
-            asyncio.create_task(
+            self._schedule(
                 self._safe_send({
                     "type": "transcription_final",
                     "text": text,
@@ -69,7 +79,7 @@ class _WSCallback(RecognitionCallback):
             )
         else:
             # 中间结果
-            asyncio.create_task(
+            self._schedule(
                 self._safe_send({"type": "transcription_interim", "text": text})
             )
 
