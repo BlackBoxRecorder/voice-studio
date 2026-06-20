@@ -22,6 +22,7 @@ export interface TranscriptEntry {
 export interface BasicVoice {
   id: string;
   name: string;
+  language: "zh" | "en";
 }
 
 // 自定义音色

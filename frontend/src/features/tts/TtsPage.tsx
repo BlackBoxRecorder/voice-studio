@@ -17,6 +17,7 @@ export function TtsPage() {
   const [ttsMode, setTtsMode] = useState<TtsMode>("text");
   const [voiceMode, setVoiceMode] = useState<"basic" | "custom">("basic");
   const [selectedVoice, setSelectedVoice] = useState("longanyang");
+  const [language, setLanguage] = useState<"zh" | "en">("zh");
   const [text, setText] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [audioSrc, setAudioSrc] = useState<string | null>(null);
@@ -164,6 +165,8 @@ export function TtsPage() {
         selectedVoice={selectedVoice}
         onSelectVoice={setSelectedVoice}
         customVoices={customVoices}
+        language={language}
+        onLanguageChange={setLanguage}
       />
 
       {/* 内容区 */}
