@@ -1,16 +1,10 @@
 """TTS 路由 - 文字转语音"""
 
-import uuid
 import logging
 
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, UploadFile, File, Form
 from fastapi.responses import JSONResponse
 
-from app.config import (
-    FILES_DIR,
-    TTS_BASIC_OUTPUT_PREFIX,
-    TTS_CUSTOM_OUTPUT_PREFIX,
-)
 from app.models import (
     BasicSynthesisRequest,
     CustomVoiceSynthesisRequest,
@@ -19,7 +13,7 @@ from app.models import (
 from app.utils import handle_exceptions
 from app.services.srt_parser import parse_srt
 from app.services.srt_tts_service import SrtTtsService, save_audio_file
-from app.services.dashscope import cosyvoice_tts_realtime as tts_realtime
+from app.services.dashscope import cosyvoice_tts
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/tts", tags=["tts"])
@@ -34,33 +28,19 @@ def basic_synthesis(request: BasicSynthesisRequest):
         request: 合成请求，包含 text(文本), model(模型), voice(音色)
 
     Returns:
-        包含 request_id, output_file, first_package_delay 的 JSON 响应
+        包含 audio_url, audio_id, expires_at 的 JSON 响应
     """
-    # 非流式合成
-    audio_data, request_id, first_package_delay = tts_realtime.synthesize(
+    result = cosyvoice_tts.synthesize(
         text=request.text,
         voice=request.voice,
         model=request.model,
     )
 
-    if not audio_data:
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to generate audio data: received None or empty data from synthesizer",
-        )
-
-    filename = f"{TTS_BASIC_OUTPUT_PREFIX}{uuid.uuid4().hex[:8]}.mp3"
-    output_path = FILES_DIR / filename
-    output_path.parent.mkdir(exist_ok=True)
-
-    with open(output_path, "wb") as f:
-        f.write(audio_data)
-
     return JSONResponse(
         content={
-            "request_id": request_id,
-            "output_file": f"/files/{filename}",
-            "first_package_delay": first_package_delay,
+            "audio_url": result["audio_url"],
+            "audio_id": result["audio_id"],
+            "expires_at": result["expires_at"],
         }
     )
 
@@ -159,31 +139,18 @@ def custom_voice_synthesis(request: CustomVoiceSynthesisRequest):
         request: 合成请求，包含 text(文本), voice_id(音色ID), target_model(目标模型)
 
     Returns:
-        包含 request_id, output_file, first_package_delay 的 JSON 响应
+        包含 audio_url, audio_id, expires_at 的 JSON 响应
     """
-    audio_data, request_id, first_package_delay = tts_realtime.synthesize(
+    result = cosyvoice_tts.synthesize(
         text=request.text,
         voice=request.voice_id,
         model=request.target_model,
     )
 
-    if not audio_data:
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to generate audio data: received None or empty data from synthesizer",
-        )
-
-    filename = f"{TTS_CUSTOM_OUTPUT_PREFIX}{uuid.uuid4().hex[:8]}.mp3"
-    output_path = FILES_DIR / filename
-    output_path.parent.mkdir(exist_ok=True)
-
-    with open(output_path, "wb") as f:
-        f.write(audio_data)
-
     return JSONResponse(
         content={
-            "request_id": request_id,
-            "output_file": f"/files/{filename}",
-            "first_package_delay": first_package_delay,
+            "audio_url": result["audio_url"],
+            "audio_id": result["audio_id"],
+            "expires_at": result["expires_at"],
         }
     )

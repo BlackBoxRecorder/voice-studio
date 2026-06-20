@@ -1,22 +1,26 @@
-import { useState, useRef, useCallback } from 'preact/hooks';
-import { useAppContext } from '../../context/AppContext';
-import { synthesizeBasic, synthesizeCustom, synthesizeFromSrt } from '../../services/tts';
-import { VoiceSelector } from './VoiceSelector';
-import { TextInput } from './TextInput';
-import { SrtUploader } from './SrtUploader';
+import { useState, useRef, useCallback } from "preact/hooks";
+import { useAppContext } from "../../context/AppContext";
+import {
+  synthesizeBasic,
+  synthesizeCustom,
+  synthesizeFromSrt,
+} from "../../services/tts";
+import { VoiceSelector } from "./VoiceSelector";
+import { TextInput } from "./TextInput";
+import { SrtUploader } from "./SrtUploader";
 
-type TtsMode = 'text' | 'srt';
+type TtsMode = "text" | "srt";
 
 export function TtsPage() {
   const { toast, customVoices } = useAppContext();
 
-  const [ttsMode, setTtsMode] = useState<TtsMode>('text');
-  const [voiceMode, setVoiceMode] = useState<'basic' | 'custom'>('basic');
-  const [selectedVoice, setSelectedVoice] = useState('longanyang');
-  const [text, setText] = useState('');
+  const [ttsMode, setTtsMode] = useState<TtsMode>("text");
+  const [voiceMode, setVoiceMode] = useState<"basic" | "custom">("basic");
+  const [selectedVoice, setSelectedVoice] = useState("longanyang");
+  const [text, setText] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [audioSrc, setAudioSrc] = useState<string | null>(null);
-  const [statusText, setStatusText] = useState('');
+  const [statusText, setStatusText] = useState("");
   const audioRef = useRef<HTMLAudioElement>(null);
   const srtFileRef = useRef<File | null>(null);
 
@@ -26,31 +30,31 @@ export function TtsPage() {
 
   const handleTextSynthesize = async () => {
     if (!text) {
-      toast.show('请输入文本');
+      toast.show("请输入文本");
       return;
     }
     if (!selectedVoice) {
-      toast.show('请先选择或创建一个音色');
+      toast.show("请先选择或创建一个音色");
       return;
     }
 
     setIsProcessing(true);
-    setStatusText('');
+    setStatusText("");
     try {
       const result =
-        voiceMode === 'basic'
+        voiceMode === "basic"
           ? await synthesizeBasic(text, selectedVoice)
           : await synthesizeCustom(text, selectedVoice);
 
-      if (result.output_file) {
-        setAudioSrc(result.output_file);
-        toast.show('合成成功');
+      if (result.audio_url) {
+        setAudioSrc(result.audio_url);
+        toast.show("合成成功");
         setTimeout(() => audioRef.current?.play(), 100);
       } else {
-        toast.show('合成失败：未返回音频文件');
+        toast.show("合成失败：未返回音频文件");
       }
     } catch (e) {
-      toast.show('合成异常: ' + (e instanceof Error ? e.message : String(e)));
+      toast.show("合成异常: " + (e instanceof Error ? e.message : String(e)));
     } finally {
       setIsProcessing(false);
     }
@@ -58,17 +62,17 @@ export function TtsPage() {
 
   const handleSrtSynthesize = async () => {
     if (!srtFileRef.current) {
-      toast.show('请先上传 SRT 文件');
+      toast.show("请先上传 SRT 文件");
       return;
     }
     if (!selectedVoice) {
-      toast.show('请先选择或创建一个音色');
+      toast.show("请先选择或创建一个音色");
       return;
     }
 
     setIsProcessing(true);
     setAudioSrc(null);
-    setStatusText('正在解析 SRT 文件并合成语音...');
+    setStatusText("正在解析 SRT 文件并合成语音...");
 
     try {
       const result = await synthesizeFromSrt(
@@ -81,24 +85,26 @@ export function TtsPage() {
         setAudioSrc(result.output_file);
         setStatusText(
           `合成完成 ✓ 共 ${result.segments_count} 个片段，` +
-          `总时长 ${((result.total_duration_ms || 0) / 1000).toFixed(1)}s`
+            `总时长 ${((result.total_duration_ms || 0) / 1000).toFixed(1)}s`,
         );
-        toast.show('SRT 语音合成完成');
+        toast.show("SRT 语音合成完成");
         setTimeout(() => audioRef.current?.play(), 100);
       } else {
-        throw new Error(result.error || '合成失败，未返回有效结果');
+        throw new Error(result.error || "合成失败，未返回有效结果");
       }
     } catch (err) {
-      console.error('[SRT TTS] 合成失败:', err);
-      setStatusText('合成失败');
-      toast.show('合成失败: ' + (err instanceof Error ? err.message : String(err)));
+      console.error("[SRT TTS] 合成失败:", err);
+      setStatusText("合成失败");
+      toast.show(
+        "合成失败: " + (err instanceof Error ? err.message : String(err)),
+      );
     } finally {
       setIsProcessing(false);
     }
   };
 
   const handleSynthesize = () => {
-    if (ttsMode === 'text') {
+    if (ttsMode === "text") {
       handleTextSynthesize();
     } else {
       handleSrtSynthesize();
@@ -107,17 +113,17 @@ export function TtsPage() {
 
   const handleDownload = () => {
     if (!audioSrc) {
-      toast.show('没有可下载的音频');
+      toast.show("没有可下载的音频");
       return;
     }
 
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = audioSrc;
-    a.download = ttsMode === 'srt' ? 'srt_synthesis.mp3' : 'tts_output.mp3';
+    a.download = ttsMode === "srt" ? "srt_synthesis.mp3" : "tts_output.mp3";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    toast.show('音频已下载');
+    toast.show("音频已下载");
   };
 
   return (
@@ -128,21 +134,21 @@ export function TtsPage() {
           <span class="text-sm font-medium text-gray-700">合成模式：</span>
           <div class="flex gap-2">
             <button
-              onClick={() => setTtsMode('text')}
+              onClick={() => setTtsMode("text")}
               class={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                ttsMode === 'text'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ttsMode === "text"
+                  ? "bg-primary-600 text-white"
+                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
               }`}
             >
               文本合成
             </button>
             <button
-              onClick={() => setTtsMode('srt')}
+              onClick={() => setTtsMode("srt")}
               class={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                ttsMode === 'srt'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ttsMode === "srt"
+                  ? "bg-primary-600 text-white"
+                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
               }`}
             >
               SRT 字幕合成
@@ -161,7 +167,7 @@ export function TtsPage() {
       />
 
       {/* 内容区 */}
-      {ttsMode === 'text' ? (
+      {ttsMode === "text" ? (
         <TextInput value={text} onChange={setText} />
       ) : (
         <SrtUploader onFileSelected={handleSrtFileSelected} />
@@ -175,17 +181,22 @@ export function TtsPage() {
             disabled={isProcessing}
             class="bg-primary-600 hover:bg-primary-700 text-white px-8 py-2.5 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {isProcessing ? '合成中...' : '合成语音'}
+            {isProcessing ? "合成中..." : "合成语音"}
           </button>
 
-          {ttsMode === 'srt' && statusText && (
+          {ttsMode === "srt" && statusText && (
             <span class="text-xs text-gray-500">{statusText}</span>
           )}
 
           {audioSrc && (
             <>
               <div class="flex-grow">
-                <audio ref={audioRef} src={audioSrc} controls class="w-full h-10" />
+                <audio
+                  ref={audioRef}
+                  src={audioSrc}
+                  controls
+                  class="w-full h-10"
+                />
               </div>
               <button
                 onClick={handleDownload}

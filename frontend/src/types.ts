@@ -84,8 +84,9 @@ export interface PollingResult {
 
 // TTS 合成结果
 export interface TtsSynthesisResult {
-  output_file?: string;
-  detail?: string;
+  audio_url: string;
+  audio_id: string;
+  expires_at: number;
 }
 
 // 声音注册结果

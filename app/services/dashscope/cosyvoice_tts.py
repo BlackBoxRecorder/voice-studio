@@ -56,7 +56,7 @@ def synthesize(
     voice: str,
     model: str = "cosyvoice-v3-flash",
     format: str = "mp3",
-    sample_rate: int = 24000,
+    sample_rate: int = 48000,
     volume: int = 50,
     rate: float = 1.0,
     pitch: float = 1.0,
