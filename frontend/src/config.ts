@@ -42,7 +42,7 @@ export const MAX_TRANSCRIPT_ENTRIES = 10000;
 
 export const ZH_VOICES: BasicVoice[] = [
   { id: "longanyang", name: "龙安洋 (阳光大男孩)", language: "zh" },
-  { id: "longanhuan_v3", name: "龙安欢 (欢脱元气女)", language: "zh" },
+  { id: "longanhuan", name: "龙安欢 (欢脱元气女)", language: "zh" },
   { id: "longhuhu_v3", name: "龙呼呼 (天真烂漫女童)", language: "zh" },
   { id: "longpaopao_v3", name: "龙泡泡 (飞天泡泡音)", language: "zh" },
   { id: "longfei_v3", name: "龙飞 (热血磁性男)", language: "zh" },
