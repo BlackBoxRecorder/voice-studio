@@ -1,16 +1,12 @@
 /** ASR 服务 */
 
-import { API_ENDPOINTS, POLL_INTERVAL, MAX_POLL_COUNT } from '../config';
-import { apiPostForm, apiGet } from './api';
-import type { PollingResult } from '../types';
+import { API_ENDPOINTS, POLL_INTERVAL, MAX_POLL_COUNT } from "../config";
+import { apiPostForm, apiGet } from "./api";
+import type { PollingResult } from "../types";
 
-export async function submitTranscription(
-  audioBlob: Blob,
-  model: string,
-): Promise<string> {
+export async function submitTranscription(audioBlob: Blob): Promise<string> {
   const formData = new FormData();
-  formData.append('audio', audioBlob, 'recording.webm');
-  formData.append('model', model);
+  formData.append("audio", audioBlob, "recording.webm");
   const result = await apiPostForm<{ taskId: string }>(
     API_ENDPOINTS.TRANSCRIPTION_SUBMIT,
     formData,
@@ -20,10 +16,9 @@ export async function submitTranscription(
 
 export async function queryTranscription(
   taskId: string,
-  model: string,
 ): Promise<PollingResult> {
   return apiGet<PollingResult>(
-    `${API_ENDPOINTS.TRANSCRIPTION_QUERY}/${taskId}?model=${model}`,
+    `${API_ENDPOINTS.TRANSCRIPTION_QUERY}/${taskId}`,
   );
 }
 

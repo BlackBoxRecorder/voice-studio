@@ -116,15 +116,8 @@ async def websocket_asr_endpoint(websocket: WebSocket):
             msg_type = message.get("type", "")
 
             if msg_type == "start":
-                model = message.get("model", "fun-asr-realtime")
-                model_cfg = REALTIME_MODELS.get(model)
-
-                if not model_cfg:
-                    await websocket.send_json({
-                        "type": "error",
-                        "message": f"不支持的模型: {model}",
-                    })
-                    continue
+                model = "fun-asr-realtime"
+                model_cfg = REALTIME_MODELS[model]
 
                 # 如果已有识别器，先停止
                 if recognizer:

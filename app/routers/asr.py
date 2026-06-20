@@ -2,14 +2,13 @@
 
 import logging
 
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse
 from http import HTTPStatus
 
 from app.config import (
     DASHSCOPE_API_KEY,
     MODEL_CONFIG,
-    FILE_TRANSCRIPTION_MODELS,
 )
 from app.models import AudioToTextRequest
 from app.services.dashscope import fun_asr
@@ -149,23 +148,15 @@ async def audio_to_text(request: AudioToTextRequest):
 @handle_exceptions("提交转写任务")
 async def transcription_submit(
     audio: UploadFile = File(...),
-    model: str = Form("fun-asr"),
 ):
     """提交文件转写任务（上传音频文件）
 
     Args:
         audio: 音频文件
-        model: ASR 模型名称，默认 fun-asr
 
     Returns:
         包含 taskId 和 status 的 JSON 响应
-
-    Raises:
-        HTTPException: 不支持的模型时返回 400
     """
-    if model not in FILE_TRANSCRIPTION_MODELS:
-        raise HTTPException(status_code=400, detail=f"不支持的模型: {model}")
-
     if not DASHSCOPE_API_KEY:
         raise HTTPException(status_code=500, detail="未配置 DASHSCOPE_API_KEY")
 
@@ -197,7 +188,6 @@ async def transcription_submit(
         content={
             "success": True,
             "taskId": task_id,
-            "model": model,
             "status": "PENDING",
         }
     )
