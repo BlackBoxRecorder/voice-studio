@@ -10,7 +10,6 @@ from app.config import (
     DASHSCOPE_API_KEY,
     MODEL_CONFIG,
     FILE_TRANSCRIPTION_MODELS,
-    ALLOWED_AUDIO_EXTENSIONS,
 )
 from app.models import AudioToTextRequest
 from app.services.dashscope import fun_asr

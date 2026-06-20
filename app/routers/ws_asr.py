@@ -9,7 +9,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from dashscope.audio.asr import RecognitionCallback, RecognitionResult
 
 from app.services.dashscope.fun_asr_realtime import StreamingRecognizer
-from app.config import MODEL_CONFIG, WS_AUDIO_CHUNK_SIZE_LIMIT
+from app.config import WS_AUDIO_CHUNK_SIZE_LIMIT
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
