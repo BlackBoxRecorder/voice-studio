@@ -9,10 +9,13 @@ export function SubtitlePage() {
   const { toast } = useAppContext();
 
   const [textLines, setTextLines] = useState<string[]>([]);
+  const [showTextUpload, setShowTextUpload] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusText, setStatusText] = useState("");
   const [statusClass, setStatusClass] = useState("");
   const [srtContent, setSrtContent] = useState<string | null>(null);
+  const [plainText, setPlainText] = useState<string | null>(null);
+  const [resultTab, setResultTab] = useState<"text" | "srt">("srt");
   const [diarization, setDiarization] = useState(false);
   const [speakerFirst, setSpeakerFirst] = useState("");
   const [speakerSecond, setSpeakerSecond] = useState("");
@@ -34,6 +37,7 @@ export function SubtitlePage() {
 
     setIsProcessing(true);
     setSrtContent(null);
+    setPlainText(null);
     setStatusClass("status-indicator processing");
     setStatusText("正在提交 Fun-ASR 转写任务...");
 
@@ -53,6 +57,7 @@ export function SubtitlePage() {
       );
       if (result.success && result.srt_content) {
         setSrtContent(result.srt_content);
+        setPlainText(result.plain_text || null);
         setStatusText("字幕生成完成 ✓");
         setStatusClass("status-indicator success");
         toast.show("字幕生成完成");
@@ -102,10 +107,40 @@ export function SubtitlePage() {
 
   return (
     <div class="flex-grow space-y-4">
-      {/* 上传区 - 并排布局 */}
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
-        <AudioUploader onFileSelected={handleAudioSelected} />
-        <TextUploader onTextLoaded={handleTextLoaded} />
+      {/* 上传区 - 音频上传全宽 */}
+      <AudioUploader onFileSelected={handleAudioSelected} />
+
+      {/* 参考文案折叠区（可选） */}
+      <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <button
+          onClick={() => setShowTextUpload(!showTextUpload)}
+          class="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors"
+        >
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-medium text-gray-700">参考文案</span>
+            <span class="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">
+              可选
+            </span>
+          </div>
+          <svg
+            class={`w-4 h-4 text-gray-400 transition-transform ${showTextUpload ? "rotate-180" : ""}`}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M19 9l-7 7-7-7"
+            />
+          </svg>
+        </button>
+        {showTextUpload && (
+          <div class="px-4 pb-4">
+            <TextUploader onTextLoaded={handleTextLoaded} />
+          </div>
+        )}
       </div>
 
       {/* 操作区 */}
@@ -187,7 +222,13 @@ export function SubtitlePage() {
 
       {/* 结果区 */}
       {srtContent && (
-        <SubtitlePreview srtContent={srtContent} onDownload={handleDownload} />
+        <SubtitlePreview
+          srtContent={srtContent}
+          plainText={plainText}
+          activeTab={resultTab}
+          onTabChange={setResultTab}
+          onDownload={handleDownload}
+        />
       )}
     </div>
   );

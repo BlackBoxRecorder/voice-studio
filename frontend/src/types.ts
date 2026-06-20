@@ -1,16 +1,16 @@
 /** 所有类型定义 */
 
 // Tab 标识
-export type TabId = 'asr' | 'tts' | 'clone' | 'subtitle';
+export type TabId = "asr" | "tts" | "clone" | "subtitle";
 
 // 识别模式
-export type RecognitionMode = 'realtime' | 'fileTranscription';
+export type RecognitionMode = "realtime" | "fileTranscription";
 
 // 录音状态
-export type RecorderStatus = 'idle' | 'recording' | 'paused' | 'stopped';
+export type RecorderStatus = "idle" | "recording" | "paused" | "stopped";
 
 // 转录显示模式
-export type DisplayMode = 'timestamp' | 'paragraph';
+export type DisplayMode = "timestamp" | "paragraph";
 
 // 转录条目
 export interface TranscriptEntry {
@@ -104,6 +104,7 @@ export interface VoiceEnrollPollResult {
 export interface SubtitleAlignResult {
   success: boolean;
   srt_content?: string;
+  plain_text?: string;
   error?: string;
 }
 

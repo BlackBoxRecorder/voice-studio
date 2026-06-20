@@ -124,6 +124,13 @@ async def subtitle_align(
         if not srt_content:
             return _error_response("转写结果中无有效内容，请检查音频是否包含语音")
 
+        # ---- 6. 提取纯文本 ----
+        plain_text = (
+            "\n".join(seg["text"] for seg in segments if seg.get("text"))
+            if segments
+            else None
+        )
+
         logger.info(
             f"[Subtitle] 字幕生成完成: segments={len(segments)}, "
             f"srt_chars={len(srt_content)}"
@@ -133,6 +140,7 @@ async def subtitle_align(
             content=AlignSrtResponse(
                 success=True,
                 srt_content=srt_content,
+                plain_text=plain_text,
                 segments=segments,
             ).model_dump()
         )
