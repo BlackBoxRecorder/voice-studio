@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BASIC_VOICES } from "../../config";
-import type { CustomVoice } from "../../types";
+import { Dropdown } from "../../components/Dropdown";
+import type { CustomVoice, BasicVoice } from "../../types";
 
 interface VoiceSelectorProps {
   mode: "basic" | "custom";
@@ -37,13 +38,25 @@ export function VoiceSelector({
   }, [language, mode]);
 
   const handlePreview = () => {
+    // 停止当前播放
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
       setIsPlaying(false);
       return;
     }
-    const audio = new Audio(`/static/audio/${selectedVoice}.mp3`);
+
+    // 确定音频源
+    let audioSrc: string;
+    if (mode === "basic") {
+      audioSrc = `/static/audio/${selectedVoice}.mp3`;
+    } else {
+      const voice = customVoices.find((v) => v.voice_id === selectedVoice);
+      if (!voice?.resource_link) return; // 无试听源则跳过
+      audioSrc = voice.resource_link;
+    }
+
+    const audio = new Audio(audioSrc);
     audio.onended = () => {
       audioRef.current = null;
       setIsPlaying(false);
@@ -62,6 +75,18 @@ export function VoiceSelector({
 
   const filteredVoices =
     mode === "basic" ? BASIC_VOICES.filter((v) => v.language === language) : [];
+
+  // 查找当前选中的 BasicVoice 对象
+  const selectedBasicVoice: BasicVoice | null =
+    mode === "basic"
+      ? filteredVoices.find((v) => v.id === selectedVoice) || null
+      : null;
+
+  // 查找当前选中的 CustomVoice 对象
+  const selectedCustomVoice: CustomVoice | null =
+    mode === "custom"
+      ? customVoices.find((v) => v.voice_id === selectedVoice) || null
+      : null;
 
   return (
     <div class="bg-white rounded-xl p-5 border border-gray-200 shadow-sm space-y-4">
@@ -123,35 +148,31 @@ export function VoiceSelector({
 
         <div class="flex items-center gap-2">
           <span class="text-sm font-medium text-gray-600">选择音色:</span>
-          <select
-            value={selectedVoice}
-            onChange={(e) =>
-              onSelectVoice((e.target as HTMLSelectElement).value)
-            }
-            class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:border-primary-500 outline-none min-w-[240px]"
-          >
-            {mode === "basic"
-              ? filteredVoices.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))
-              : customVoices.map((v) => (
-                  <option key={v.voice_id} value={v.voice_id}>
-                    {v.prefix} ({v.voice_id})
-                  </option>
-                ))}
-            {mode === "basic" && filteredVoices.length === 0 && (
-              <option value="" disabled>
-                暂无可用音色
-              </option>
-            )}
-            {mode === "custom" && customVoices.length === 0 && (
-              <option value="" disabled>
-                暂无自定义音色，请先克隆
-              </option>
-            )}
-          </select>
+          {mode === "basic" ? (
+            <Dropdown<BasicVoice>
+              options={filteredVoices}
+              value={selectedBasicVoice}
+              onChange={(v) => onSelectVoice(v.id)}
+              renderLabel={(v) => v.name}
+              getKey={(v) => v.id}
+              placeholder={
+                filteredVoices.length === 0 ? "暂无可用音色" : "请选择音色"
+              }
+            />
+          ) : (
+            <Dropdown<CustomVoice>
+              options={customVoices}
+              value={selectedCustomVoice}
+              onChange={(v) => onSelectVoice(v.voice_id)}
+              renderLabel={(v) => v.prefix}
+              getKey={(v) => v.voice_id}
+              placeholder={
+                customVoices.length === 0
+                  ? "暂无自定义音色，请先克隆"
+                  : "请选择音色"
+              }
+            />
+          )}
 
           <button
             onClick={handlePreview}
