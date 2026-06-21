@@ -36,6 +36,7 @@ class AlignSrtResponse(BaseModel):
     srt_content: str | None = None
     plain_text: str | None = None
     segments: list[dict] | None = None
+    warnings: list[int] | None = None
     error: str | None = None
 
 

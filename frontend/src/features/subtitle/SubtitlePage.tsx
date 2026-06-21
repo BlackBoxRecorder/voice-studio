@@ -19,6 +19,7 @@ export function SubtitlePage() {
   const [diarization, setDiarization] = useState(false);
   const [speakerFirst, setSpeakerFirst] = useState("");
   const [speakerSecond, setSpeakerSecond] = useState("");
+  const [mergeSpeaker, setMergeSpeaker] = useState(false);
   const audioFileRef = useRef<File | null>(null);
 
   const handleAudioSelected = useCallback((file: File | null) => {
@@ -48,10 +49,16 @@ export function SubtitlePage() {
     }, 1000);
 
     try {
+      // 冲突检测
+      if (textLines.length > 0 && diarization) {
+        toast.show("已上传参考文案，说话人分离将自动禁用");
+      }
+
       const result = await alignSubtitle(
         audioFileRef.current,
         textLines.length > 0 ? textLines : undefined,
         diarization,
+        mergeSpeaker,
         speakerFirst,
         speakerSecond,
       );
@@ -60,7 +67,12 @@ export function SubtitlePage() {
         setPlainText(result.plain_text || null);
         setStatusText("字幕生成完成 ✓");
         setStatusClass("status-indicator success");
-        toast.show("字幕生成完成");
+        if (result.warnings && result.warnings.length > 0) {
+          const indices = result.warnings.map((i) => i + 1).join("、");
+          toast.show(`以下字幕时间戳异常，请检查：第 ${indices} 条`);
+        } else {
+          toast.show("字幕生成完成");
+        }
       } else {
         throw new Error(result.error || "字幕生成失败，未返回有效结果");
       }
@@ -216,6 +228,21 @@ export function SubtitlePage() {
                 />
               </div>
             </div>
+          )}
+          {diarization && (
+            <label class="flex items-center gap-3 cursor-pointer ml-7">
+              <input
+                type="checkbox"
+                checked={mergeSpeaker}
+                onChange={(e) =>
+                  setMergeSpeaker((e.target as HTMLInputElement).checked)
+                }
+                class="w-4 h-4 text-primary-600 rounded border-gray-300 focus:ring-primary-500"
+              />
+              <span class="text-sm text-gray-600">
+                合并同一说话人的连续句子
+              </span>
+            </label>
           )}
         </div>
       </div>

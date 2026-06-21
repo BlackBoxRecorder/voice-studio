@@ -107,6 +107,7 @@ export interface SubtitleAlignResult {
   success: boolean;
   srt_content?: string;
   plain_text?: string;
+  warnings?: number[];
   error?: string;
 }
 

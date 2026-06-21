@@ -66,6 +66,9 @@ VOICE_ENROLL_POLL_INTERVAL = 5  # seconds
 # SRT 生成参数
 SRT_FALLBACK_DURATION_MS = 2000
 SRT_CHAR_DURATION_ESTIMATE_MS = 60  # 匹配失败时每字符估算时长（ms），用于粗略估算
+SRT_FUZZY_MATCH_THRESHOLD = 70  # rapidfuzz 模糊匹配相似度阈值（0-100）
+SRT_FUZZY_MATCH_INITIAL_WINDOW = 300  # 渐进窗口初始大小（字符数），优先就近匹配
+SRT_FUZZY_MATCH_MAX_WINDOW = 2000  # 渐进窗口最大大小（字符数），防止远跳
 
 # WebSocket 音频包大小限制
 WS_AUDIO_CHUNK_SIZE_LIMIT = 1024 * 1024  # 1MB

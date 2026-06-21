@@ -14,5 +14,11 @@ dependencies = [
     "python-multipart>=0.0.22",
     "pydub>=0.25.1",
     "audioop-lts",
+    "rapidfuzz>=3.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
 ]
 

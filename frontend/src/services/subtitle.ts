@@ -8,6 +8,7 @@ export async function alignSubtitle(
   audioFile: File,
   textLines?: string[],
   diarization?: boolean,
+  mergeSpeaker?: boolean,
   speakerFirst?: string,
   speakerSecond?: string,
 ): Promise<SubtitleAlignResult> {
@@ -18,6 +19,9 @@ export async function alignSubtitle(
   }
   if (diarization) {
     formData.append("diarization", "true");
+  }
+  if (mergeSpeaker) {
+    formData.append("merge_speaker", "true");
   }
   if (speakerFirst) {
     formData.append("speaker_first", speakerFirst);
