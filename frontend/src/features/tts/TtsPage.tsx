@@ -167,123 +167,134 @@ export function TtsPage() {
         </div>
       </div>
 
-      {/* 音色选择 */}
-      <VoiceSelector
-        mode={voiceMode}
-        onModeChange={setVoiceMode}
-        selectedVoice={selectedVoice}
-        onSelectVoice={setSelectedVoice}
-        customVoices={customVoices}
-        language={language}
-        onLanguageChange={setLanguage}
-      />
-
-      {/* 参数区 — 按音色模式条件渲染 */}
-      {voiceMode === "basic" && (
-        <div class="bg-white rounded-xl p-5 border border-gray-200 shadow-sm space-y-3">
-          <h3 class="text-sm font-semibold text-gray-700">语速调节</h3>
-          <div class="flex items-center gap-4">
-            <span class="text-xs text-gray-500 w-6">慢</span>
-            <input
-              type="range"
-              min="0.5"
-              max="2.0"
-              step="0.1"
-              value={rate}
-              onInput={(e) =>
-                setRate(parseFloat((e.target as HTMLInputElement).value))
-              }
-              class="flex-grow h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary-500"
+      {/* 音色选择 + 参数区 — 按音色模式条件渲染 */}
+      {voiceMode === "basic" ? (
+        <div class="flex gap-4 items-stretch">
+          <div class="flex-1">
+            <VoiceSelector
+              mode={voiceMode}
+              onModeChange={setVoiceMode}
+              selectedVoice={selectedVoice}
+              onSelectVoice={setSelectedVoice}
+              customVoices={customVoices}
+              language={language}
+              onLanguageChange={setLanguage}
             />
-            <span class="text-xs text-gray-500 w-6">快</span>
           </div>
-          <div class="text-center">
-            <span class="text-sm font-medium text-primary-600">
-              {rate.toFixed(1)}x
-            </span>
+          <div class="w-80 flex-shrink-0 bg-white rounded-xl p-5 border border-gray-200 shadow-sm flex flex-col justify-between">
+            <h3 class="text-sm font-semibold text-gray-700">语速调节</h3>
+            <div class="flex items-center gap-3">
+              <span class="text-xs text-gray-500">慢</span>
+              <input
+                type="range"
+                min="0.5"
+                max="2.0"
+                step="0.1"
+                value={rate}
+                onInput={(e) =>
+                  setRate(parseFloat((e.target as HTMLInputElement).value))
+                }
+                class="flex-grow h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary-500"
+              />
+              <span class="text-xs text-gray-500">快</span>
+              <span class="text-sm font-medium text-primary-600 whitespace-nowrap">
+                {rate.toFixed(1)}x
+              </span>
+            </div>
           </div>
         </div>
-      )}
-
-      {voiceMode === "custom" && (
-        <div class="bg-white rounded-xl p-5 border border-gray-200 shadow-sm space-y-3">
-          <h3 class="text-sm font-semibold text-gray-700">
-            声音指令<span class="text-gray-400 font-normal">（可选）</span>
-          </h3>
-          <textarea
-            value={instruction}
-            onInput={(e) =>
-              setInstruction((e.target as HTMLTextAreaElement).value)
-            }
-            placeholder="描述你想要的语音风格，如：沉稳的中年男性，语速缓慢，音色低沉有磁性，适合朗读新闻..."
-            rows={3}
-            class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm bg-white focus:border-primary-500 outline-none resize-none placeholder:text-gray-400"
+      ) : (
+        <>
+          <VoiceSelector
+            mode={voiceMode}
+            onModeChange={setVoiceMode}
+            selectedVoice={selectedVoice}
+            onSelectVoice={setSelectedVoice}
+            customVoices={customVoices}
+            language={language}
+            onLanguageChange={setLanguage}
           />
-          <div class="flex items-center justify-between">
-            <p class="text-xs text-gray-400">
-              通过自然语言描述声音风格，无需调整复杂参数
-            </p>
-            {(() => {
-              const cnt = weightedCharCount(instruction);
-              return (
-                <span
-                  class={`text-xs font-medium ${
-                    cnt > 100 ? "text-red-500" : "text-gray-400"
-                  }`}
-                >
-                  {cnt}/100 字符
-                </span>
-              );
-            })()}
+          <div class="bg-white rounded-xl p-5 border border-gray-200 shadow-sm space-y-3">
+            <h3 class="text-sm font-semibold text-gray-700">
+              声音指令<span class="text-gray-400 font-normal">（可选）</span>
+            </h3>
+            <textarea
+              value={instruction}
+              onInput={(e) =>
+                setInstruction((e.target as HTMLTextAreaElement).value)
+              }
+              placeholder="描述你想要的语音风格，如：沉稳的中年男性，语速缓慢，音色低沉有磁性，适合朗读新闻..."
+              rows={3}
+              class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm bg-white focus:border-primary-500 outline-none resize-none placeholder:text-gray-400"
+            />
+            <div class="flex items-center justify-between">
+              <p class="text-xs text-gray-400">
+                通过自然语言描述声音风格，无需调整复杂参数
+              </p>
+              {(() => {
+                const cnt = weightedCharCount(instruction);
+                return (
+                  <span
+                    class={`text-xs font-medium ${
+                      cnt > 100 ? "text-red-500" : "text-gray-400"
+                    }`}
+                  >
+                    {cnt}/100 字符
+                  </span>
+                );
+              })()}
+            </div>
+            {/* 可折叠编写指南 */}
+            <div class="border-t border-gray-100 pt-3">
+              <button
+                onClick={() => setIsGuideExpanded(!isGuideExpanded)}
+                class="flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600 transition-colors"
+              >
+                <span>{isGuideExpanded ? "▾" : "▸"}</span>
+                <span>编写指南</span>
+              </button>
+              {isGuideExpanded && (
+                <div class="mt-3 p-4 bg-gray-50 rounded-lg text-xs text-gray-600 space-y-3">
+                  <div>
+                    <p class="font-semibold text-gray-700 mb-1">核心原则</p>
+                    <ul class="list-disc pl-4 space-y-0.5">
+                      <li>
+                        具体而非模糊：用"低沉""清脆""语速偏快"，避免"好听""普通"
+                      </li>
+                      <li>多维而非单一：组合性别、年龄、情感等多个维度</li>
+                      <li>客观而非主观：聚焦声音的物理和感知特征</li>
+                      <li>原创而非模仿：禁止模仿特定人物</li>
+                      <li>简洁而非冗余：确保每个词都有明确作用</li>
+                    </ul>
+                  </div>
+                  <div>
+                    <p class="font-semibold text-gray-700 mb-1">描述维度</p>
+                    <p>性别 / 年龄 / 音调 / 语速 / 情感 / 特点 / 用途</p>
+                  </div>
+                  <div>
+                    <p class="font-semibold text-gray-700 mb-1">示例</p>
+                    <ul class="list-disc pl-4 space-y-0.5">
+                      <li>
+                        年轻活泼的女性声音，语速较快，带有明显的上扬语调，适合介绍时尚产品
+                      </li>
+                      <li>
+                        沉稳的中年男性，语速缓慢，音色低沉有磁性，适合朗读新闻或纪录片解说
+                      </li>
+                      <li>
+                        温柔知性的女性，30 岁左右，语调平和，适合有声书朗读
+                      </li>
+                      <li>
+                        可爱的儿童声音，大约 8
+                        岁女孩，说话略带稚气，适合动画角色配音
+                      </li>
+                      <li>标准播音风格：吐字清晰精准，字正腔圆</li>
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-          {/* 可折叠编写指南 */}
-          <div class="border-t border-gray-100 pt-3">
-            <button
-              onClick={() => setIsGuideExpanded(!isGuideExpanded)}
-              class="flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600 transition-colors"
-            >
-              <span>{isGuideExpanded ? "▾" : "▸"}</span>
-              <span>编写指南</span>
-            </button>
-            {isGuideExpanded && (
-              <div class="mt-3 p-4 bg-gray-50 rounded-lg text-xs text-gray-600 space-y-3">
-                <div>
-                  <p class="font-semibold text-gray-700 mb-1">核心原则</p>
-                  <ul class="list-disc pl-4 space-y-0.5">
-                    <li>
-                      具体而非模糊：用"低沉""清脆""语速偏快"，避免"好听""普通"
-                    </li>
-                    <li>多维而非单一：组合性别、年龄、情感等多个维度</li>
-                    <li>客观而非主观：聚焦声音的物理和感知特征</li>
-                    <li>原创而非模仿：禁止模仿特定人物</li>
-                    <li>简洁而非冗余：确保每个词都有明确作用</li>
-                  </ul>
-                </div>
-                <div>
-                  <p class="font-semibold text-gray-700 mb-1">描述维度</p>
-                  <p>性别 / 年龄 / 音调 / 语速 / 情感 / 特点 / 用途</p>
-                </div>
-                <div>
-                  <p class="font-semibold text-gray-700 mb-1">示例</p>
-                  <ul class="list-disc pl-4 space-y-0.5">
-                    <li>
-                      年轻活泼的女性声音，语速较快，带有明显的上扬语调，适合介绍时尚产品
-                    </li>
-                    <li>
-                      沉稳的中年男性，语速缓慢，音色低沉有磁性，适合朗读新闻或纪录片解说
-                    </li>
-                    <li>温柔知性的女性，30 岁左右，语调平和，适合有声书朗读</li>
-                    <li>
-                      可爱的儿童声音，大约 8
-                      岁女孩，说话略带稚气，适合动画角色配音
-                    </li>
-                    <li>标准播音风格：吐字清晰精准，字正腔圆</li>
-                  </ul>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+        </>
       )}
 
       {/* 内容区 */}
