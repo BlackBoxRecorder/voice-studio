@@ -25,7 +25,7 @@ def basic_synthesis(request: BasicSynthesisRequest):
     """基础文本转语音 - 使用系统预设音色
 
     Args:
-        request: 合成请求，包含 text(文本), model(模型), voice(音色)
+        request: 合成请求，包含 text(文本), voice(音色), rate(语速)
 
     Returns:
         包含 audio_url, audio_id, expires_at 的 JSON 响应
@@ -155,7 +155,7 @@ def custom_voice_synthesis(request: CustomVoiceSynthesisRequest):
     result = cosyvoice_tts.synthesize(
         text=request.text,
         voice=request.voice_id,
-        model="cosyvoice-v3.5-flash",
+        model="cosyvoice-v3.5-plus",
         instruction=request.instruction or None,
     )
 

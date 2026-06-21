@@ -109,7 +109,7 @@ class SrtTtsService:
         try:
             # 根据音色类型选择模型
             if voice_type == "custom":
-                model = "cosyvoice-v3.5-flash"
+                model = "cosyvoice-v3.5-plus"
             else:
                 model = "cosyvoice-v3-flash"
 

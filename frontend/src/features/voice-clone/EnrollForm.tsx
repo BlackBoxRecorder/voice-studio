@@ -1,8 +1,8 @@
-import { useState, useCallback } from 'preact/hooks';
-import { useAppContext } from '../../context/AppContext';
-import { uploadFile } from '../../services/upload';
-import { enrollVoice, pollVoiceStatus } from '../../services/voice-enroll';
-import { FileDropZone } from '../../components/FileDropZone';
+import { useState, useCallback } from "preact/hooks";
+import { useAppContext } from "../../context/AppContext";
+import { uploadFile } from "../../services/upload";
+import { enrollVoice, pollVoiceStatus } from "../../services/voice-enroll";
+import { FileDropZone } from "../../components/FileDropZone";
 
 interface EnrollFormProps {
   onEnrollComplete: () => void;
@@ -11,9 +11,9 @@ interface EnrollFormProps {
 export function EnrollForm({ onEnrollComplete }: EnrollFormProps) {
   const { toast } = useAppContext();
   const [file, setFile] = useState<File | null>(null);
-  const [prefix, setPrefix] = useState('myvoice');
+  const [prefix, setPrefix] = useState("myvoice");
   const [isProcessing, setIsProcessing] = useState(false);
-  const [buttonLabel, setButtonLabel] = useState('上传并克隆音色');
+  const [buttonLabel, setButtonLabel] = useState("上传并克隆音色");
 
   const prefixValid = /^[a-zA-Z0-9]+$/.test(prefix) && prefix.length < 10;
 
@@ -24,33 +24,33 @@ export function EnrollForm({ onEnrollComplete }: EnrollFormProps) {
   const handleEnroll = async () => {
     if (!prefixValid) return;
     if (!file) {
-      toast.show('请先选择参考音频文件');
+      toast.show("请先选择参考音频文件");
       return;
     }
 
     setIsProcessing(true);
     try {
-      setButtonLabel('正在上传...');
+      setButtonLabel("正在上传...");
       const audioUrl = await uploadFile(file);
 
-      setButtonLabel('正在创建音色...');
-      const result = await enrollVoice(audioUrl, prefix, 'cosyvoice-v3-plus');
+      setButtonLabel("正在创建音色...");
+      const result = await enrollVoice(audioUrl, prefix, "cosyvoice-v3.5-plus");
 
-      setButtonLabel('正在轮询状态...');
+      setButtonLabel("正在轮询状态...");
       const pollResult = await pollVoiceStatus(result.voice_id);
 
-      if (pollResult.status === 'completed') {
-        toast.show('音色克隆成功！');
+      if (pollResult.status === "completed") {
+        toast.show("音色克隆成功！");
         setFile(null);
         onEnrollComplete();
       } else {
-        toast.show('状态异常: ' + (pollResult.message || ''));
+        toast.show("状态异常: " + (pollResult.message || ""));
       }
     } catch (e) {
-      toast.show('异常: ' + (e instanceof Error ? e.message : String(e)));
+      toast.show("异常: " + (e instanceof Error ? e.message : String(e)));
     } finally {
       setIsProcessing(false);
-      setButtonLabel('上传并克隆音色');
+      setButtonLabel("上传并克隆音色");
     }
   };
 
@@ -74,9 +74,7 @@ export function EnrollForm({ onEnrollComplete }: EnrollFormProps) {
           <input
             type="text"
             value={prefix}
-            onInput={(e) =>
-              setPrefix((e.target as HTMLInputElement).value)
-            }
+            onInput={(e) => setPrefix((e.target as HTMLInputElement).value)}
             class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:border-primary-500 outline-none w-40"
           />
           <button
