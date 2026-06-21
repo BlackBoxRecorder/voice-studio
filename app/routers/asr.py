@@ -8,7 +8,6 @@ from http import HTTPStatus
 
 from app.config import (
     DASHSCOPE_API_KEY,
-    MODEL_CONFIG,
 )
 from app.models import AudioToTextRequest
 from app.services.dashscope import fun_asr
@@ -16,55 +15,6 @@ from app.utils import handle_exceptions
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["asr"])
-
-
-@router.get("/health")
-async def health_check():
-    """健康检查
-
-    Returns:
-        包含 status, service, models 的 JSON 响应
-    """
-    return {
-        "status": "ok",
-        "service": "dash-audio",
-        "models": list(MODEL_CONFIG.keys()),
-    }
-
-
-@router.get("/models")
-async def get_models():
-    """获取可用模型列表
-
-    Returns:
-        包含 realtime(实时模型) 和 fileTranscription(录音文件模型) 的 JSON 响应
-    """
-    return {
-        "realtime": [
-            {
-                "group": "Fun-ASR",
-                "items": [
-                    {
-                        "id": "fun-asr-realtime",
-                        "name": "fun-asr-realtime (推荐)",
-                        "description": "Fun-ASR 稳定版，支持中文普通话、方言及英文识别，16kHz采样率",
-                    },
-                ],
-            },
-        ],
-        "fileTranscription": [
-            {
-                "group": "Fun-ASR 录音文件识别",
-                "items": [
-                    {
-                        "id": "fun-asr",
-                        "name": "fun-asr",
-                        "description": "Fun-ASR 稳定版，支持歌唱识别，适合会议/直播场景",
-                    },
-                ],
-            },
-        ],
-    }
 
 
 @router.post("/asr/audio-to-text/")

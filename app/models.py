@@ -10,7 +10,7 @@ class AudioToTextRequest(BaseModel):
 class CreateVoiceRequest(BaseModel):
     audio_url: str
     prefix: str
-    target_model: str = "cosyvoice-v3-plus"
+    target_model: str = "cosyvoice-v3.5-plus"
 
 
 class UpdateVoiceRequest(BaseModel):
