@@ -112,7 +112,7 @@ def _extract_sentences(result: dict) -> list[dict]:
         }]}]}
 
     返回统一格式:
-        [{"begin_time": float_s, "end_time": float_s, "text": str,
+        [{"begin_time": float_ms, "end_time": float_ms, "text": str,
           "speaker_id": int|None, "words": [{begin_time, end_time, text}]}]
     """
     sentences: list[dict] = []
@@ -123,7 +123,7 @@ def _extract_sentences(result: dict) -> list[dict]:
                 continue
 
             begin = _safe_float(sentence.get("begin_time"), 0.0)
-            end = _safe_float(sentence.get("end_time"), begin + 2.0)
+            end = _safe_float(sentence.get("end_time"), begin + 2000.0)
 
             # 提取 word 级别时间戳（用于更精细的字符对齐）
             words: list[dict] = []
@@ -158,8 +158,8 @@ def _sentences_to_segments(sentences: list[dict]) -> list[dict]:
     segments = []
     for s in sentences:
         segments.append({
-            "begin_time": int(s["begin_time"] * 1000),
-            "end_time": int(s["end_time"] * 1000),
+            "begin_time": int(s["begin_time"]),
+            "end_time": int(s["end_time"]),
             "text": s["text"],
             "speaker_id": s.get("speaker_id"),
         })
@@ -274,8 +274,8 @@ def _align_by_reference_text(
                 else char_to_word[-1]
             )
 
-            begin_ms = int(all_words[start_wi]["begin_time"] * 1000)
-            end_ms = int(all_words[end_wi]["end_time"] * 1000)
+            begin_ms = int(all_words[start_wi]["begin_time"])
+            end_ms = int(all_words[end_wi]["end_time"])
 
             # 取对应 word 范围内的 speaker_id
             speaker_id = None
