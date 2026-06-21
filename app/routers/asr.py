@@ -4,94 +4,15 @@ import logging
 
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse
-from http import HTTPStatus
 
 from app.config import (
     DASHSCOPE_API_KEY,
 )
-from app.models import AudioToTextRequest
 from app.services.dashscope import fun_asr
 from app.utils import handle_exceptions
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["asr"])
-
-
-@router.post("/asr/audio-to-text/")
-@handle_exceptions("ASR processing")
-async def audio_to_text(request: AudioToTextRequest):
-    """录音文件转文字 - 接受音频 URL（Fun-ASR SDK）
-
-    Args:
-        request: 转写请求，包含 audio_url(音频URL)
-
-    Returns:
-        包含 status, task_id, task_status, result 的 JSON 响应
-    """
-    try:
-        # 提交任务
-        task_id = fun_asr.submit_task(request.audio_url)
-
-        # 轮询等待
-        transcribe_response = fun_asr.fetch_task(task_id)
-
-        max_retries = 60
-        retry_count = 0
-        while retry_count < max_retries:
-            task_status = transcribe_response.output.task_status
-            if task_status in ("SUCCEEDED", "FAILED"):
-                break
-            import asyncio
-
-            await asyncio.sleep(2)
-            transcribe_response = fun_asr.fetch_task(task_id)
-            retry_count += 1
-
-        if retry_count >= max_retries:
-            return JSONResponse(
-                content={
-                    "status": "failed",
-                    "error": "Transcription timeout: exceeded maximum polling attempts",
-                }
-            )
-
-        if transcribe_response.status_code == HTTPStatus.OK:
-            results = transcribe_response.output.results
-            # 下载转录结果
-            for item in results:
-                if (
-                    item.get("subtask_status") == "SUCCEEDED"
-                    and "transcription_url" in item
-                ):
-                    try:
-                        import httpx
-
-                        async with httpx.AsyncClient() as client:
-                            resp = await client.get(item["transcription_url"])
-                            if resp.status_code == 200:
-                                item["transcription_data"] = resp.json()
-                    except Exception as e:
-                        logger.error(
-                            f"Failed to download transcription: {e}", exc_info=True
-                        )
-
-            return JSONResponse(
-                content={
-                    "status": "success",
-                    "task_id": transcribe_response.output.task_id,
-                    "task_status": transcribe_response.output.task_status,
-                    "result": results,
-                }
-            )
-        else:
-            return JSONResponse(
-                content={
-                    "status": "failed",
-                    "error": f"Transcription failed with status code: {transcribe_response.status_code}",
-                }
-            )
-    except RuntimeError as e:
-        return JSONResponse(content={"status": "failed", "error": str(e)})
 
 
 @router.post("/transcription/submit")

@@ -3,10 +3,6 @@
 from pydantic import BaseModel, Field
 
 
-class AudioToTextRequest(BaseModel):
-    audio_url: str
-
-
 class CreateVoiceRequest(BaseModel):
     audio_url: str
     prefix: str
