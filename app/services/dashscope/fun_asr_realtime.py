@@ -6,28 +6,9 @@
 import logging
 from typing import Any
 
-import dashscope
 from dashscope.audio.asr import Recognition, RecognitionCallback, RecognitionResult
 
-from app.config import DASHSCOPE_API_KEY
-
 logger = logging.getLogger(__name__)
-
-
-def _ensure_api_key() -> None:
-    """确保 API Key 已配置"""
-    if not DASHSCOPE_API_KEY:
-        raise RuntimeError(
-            "未配置 DASHSCOPE_API_KEY 环境变量，Fun-ASR 实时识别功能不可用"
-        )
-
-
-def _init_sdk() -> None:
-    """确保 SDK 全局配置（幂等）"""
-    dashscope.api_key = DASHSCOPE_API_KEY
-    dashscope.base_websocket_api_url = (
-        "wss://dashscope.aliyuncs.com/api-ws/v1/inference"
-    )
 
 
 # ---- StreamingRecognizer ----
@@ -74,9 +55,6 @@ class StreamingRecognizer:
             callback: 回调实例，需继承 RecognitionCallback
             **params: 额外参数 (vocabulary_id, semantic_punctuation_enabled 等)
         """
-        _ensure_api_key()
-        _init_sdk()
-
         self._recognition = Recognition(
             model=model,
             format=format,
@@ -143,9 +121,6 @@ def transcribe_file(
     Returns:
         RecognitionResult 对象
     """
-    _ensure_api_key()
-    _init_sdk()
-
     recognition = Recognition(
         model=model,
         format=format,

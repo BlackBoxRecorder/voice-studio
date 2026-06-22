@@ -7,23 +7,9 @@
 import logging
 from typing import Optional
 
-import dashscope
 from dashscope.audio.tts_v2 import VoiceEnrollmentService
 
-from app.config import DASHSCOPE_API_KEY
-
 logger = logging.getLogger(__name__)
-
-
-def _ensure_api_key() -> None:
-    """确保 API Key 已配置"""
-    if not DASHSCOPE_API_KEY:
-        raise RuntimeError("未配置 DASHSCOPE_API_KEY 环境变量，声音复刻功能不可用")
-
-
-def _init_sdk() -> None:
-    """确保 SDK 全局配置（幂等）"""
-    dashscope.api_key = DASHSCOPE_API_KEY
 
 
 # ---- Voice Enrollment API ----
@@ -44,9 +30,6 @@ def create_voice(
     Returns:
         tuple: (request_id, voice_id)
     """
-    _ensure_api_key()
-    _init_sdk()
-
     service = VoiceEnrollmentService()
     voice_id = service.create_voice(
         target_model=target_model,
@@ -71,9 +54,6 @@ def list_voices(
     Returns:
         tuple: (request_id, voices)
     """
-    _ensure_api_key()
-    _init_sdk()
-
     service = VoiceEnrollmentService()
     voices = service.list_voices(
         prefix=prefix,
@@ -92,9 +72,6 @@ def query_voice(voice_id: str) -> tuple[str, dict]:
     Returns:
         tuple: (request_id, voice_details)
     """
-    _ensure_api_key()
-    _init_sdk()
-
     service = VoiceEnrollmentService()
     voice_details = service.query_voice(voice_id=voice_id)
     return service.get_last_request_id(), voice_details
@@ -110,9 +87,6 @@ def update_voice(voice_id: str, url: str) -> str:
     Returns:
         request_id
     """
-    _ensure_api_key()
-    _init_sdk()
-
     service = VoiceEnrollmentService()
     service.update_voice(voice_id=voice_id, url=url)
     return service.get_last_request_id()
@@ -127,9 +101,6 @@ def delete_voice(voice_id: str) -> str:
     Returns:
         request_id
     """
-    _ensure_api_key()
-    _init_sdk()
-
     service = VoiceEnrollmentService()
     service.delete_voice(voice_id=voice_id)
     return service.get_last_request_id()

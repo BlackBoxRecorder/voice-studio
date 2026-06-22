@@ -9,43 +9,11 @@
 
 import logging
 from typing import Iterator
-
-import dashscope
-
-from app.config import DASHSCOPE_API_KEY
+from dashscope.audio.http_tts.http_speech_synthesizer import (
+    HttpSpeechSynthesizer,
+)
 
 logger = logging.getLogger(__name__)
-
-# 条件导入 — SDK >= 1.25.17 才支持
-try:
-    from dashscope.audio.http_tts.http_speech_synthesizer import (  # type: ignore[import-untyped]
-        HttpSpeechSynthesizer,
-    )
-
-    _HTTP_TTS_AVAILABLE = True
-except (ImportError, ModuleNotFoundError):
-    _HTTP_TTS_AVAILABLE = False
-    HttpSpeechSynthesizer = None  # type: ignore
-
-
-def _ensure_api_key() -> None:
-    """确保 API Key 已配置"""
-    if not DASHSCOPE_API_KEY:
-        raise RuntimeError("未配置 DASHSCOPE_API_KEY 环境变量，TTS 功能不可用")
-
-
-def _ensure_http_tts() -> None:
-    """确保 HTTP TTS 模块可用"""
-    if not _HTTP_TTS_AVAILABLE:
-        raise RuntimeError(
-            "HTTP TTS 需要 dashscope SDK >= 1.25.17，"
-            "请执行: pip install --upgrade dashscope"
-        )
-
-
-def _init_sdk() -> None:
-    """确保 SDK 全局配置（幂等）"""
-    dashscope.api_key = DASHSCOPE_API_KEY
 
 
 # ---- Public API ----
@@ -84,9 +52,6 @@ def synthesize(
     Returns:
         dict: {audio_url, audio_id, expires_at}
     """
-    _ensure_api_key()
-    _ensure_http_tts()
-    _init_sdk()
 
     extra_params = {}
     if language_hints:
@@ -151,9 +116,6 @@ def synthesize_stream(
     Yields:
         bytes: 音频数据分片
     """
-    _ensure_api_key()
-    _ensure_http_tts()
-    _init_sdk()
 
     extra_params = {}
     if language_hints:

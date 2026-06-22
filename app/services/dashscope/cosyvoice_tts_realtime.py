@@ -7,30 +7,13 @@
 import logging
 from typing import Any
 
-import dashscope
 from dashscope.audio.tts_v2 import (
     AudioFormat,
     ResultCallback,
     SpeechSynthesizer,
 )
 
-from app.config import DASHSCOPE_API_KEY
-
 logger = logging.getLogger(__name__)
-
-
-def _ensure_api_key() -> None:
-    """确保 API Key 已配置"""
-    if not DASHSCOPE_API_KEY:
-        raise RuntimeError("未配置 DASHSCOPE_API_KEY 环境变量，TTS 功能不可用")
-
-
-def _init_sdk() -> None:
-    """确保 SDK 全局配置（幂等）"""
-    dashscope.api_key = DASHSCOPE_API_KEY
-    dashscope.base_websocket_api_url = (
-        "wss://dashscope.aliyuncs.com/api-ws/v1/inference"
-    )
 
 
 # ---- Public Function ----
@@ -63,9 +46,6 @@ def synthesize(
     Returns:
         tuple: (audio_data: bytes, request_id: str, first_package_delay: int)
     """
-    _ensure_api_key()
-    _init_sdk()
-
     synthesizer = SpeechSynthesizer(
         model=model,
         voice=voice,
@@ -143,9 +123,6 @@ class StreamingSynthesizer:
             callback: 回调实例，需继承 ResultCallback
             **params: 其他参数
         """
-        _ensure_api_key()
-        _init_sdk()
-
         self._synthesizer = SpeechSynthesizer(
             model=model,
             voice=voice,

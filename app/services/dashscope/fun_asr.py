@@ -9,10 +9,7 @@ import logging
 from http import HTTPStatus
 from urllib import request as urllib_request
 
-import dashscope
 from dashscope.audio.asr import Transcription
-
-from app.config import DASHSCOPE_API_KEY, DASHSCOPE_API_BASE
 
 logger = logging.getLogger(__name__)
 
@@ -20,18 +17,6 @@ logger = logging.getLogger(__name__)
 MAX_POLL_ATTEMPTS = 120  # 最多轮询次数
 POLL_INTERVAL_SECONDS = 5  # 每次间隔秒数
 # 总超时 ≈ 120 * 5 = 600 秒 (10 分钟)
-
-
-def _ensure_api_key() -> None:
-    """确保 API Key 已配置"""
-    if not DASHSCOPE_API_KEY:
-        raise RuntimeError("未配置 DASHSCOPE_API_KEY 环境变量，Fun-ASR 转写功能不可用")
-
-
-def _init_sdk() -> None:
-    """确保 SDK 全局配置（幂等）"""
-    dashscope.api_key = DASHSCOPE_API_KEY
-    dashscope.base_http_api_url = DASHSCOPE_API_BASE
 
 
 # ---- Public API ----
@@ -61,9 +46,6 @@ def submit_task(
     Raises:
         RuntimeError: API Key 未配置或提交失败
     """
-    _ensure_api_key()
-    _init_sdk()
-
     logger.info(
         f"[FunASR] 提交转写任务: audio_url={audio_url[:80]}..., "
         f"diarization={diarization_enabled}"
@@ -112,9 +94,6 @@ def wait_task(task_id: str, max_wait: int | None = None) -> str:
     Raises:
         RuntimeError: 任务失败、超时或结果为空
     """
-    _ensure_api_key()
-    _init_sdk()
-
     if max_wait is None:
         max_wait = MAX_POLL_ATTEMPTS * POLL_INTERVAL_SECONDS
 
@@ -158,9 +137,6 @@ def fetch_task(task_id: str):
     Returns:
         TranscriptionResponse — SDK 响应对象
     """
-    _ensure_api_key()
-    _init_sdk()
-
     return Transcription.fetch(task=task_id)
 
 
