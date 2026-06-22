@@ -1,6 +1,7 @@
 import { useState, useCallback } from "preact/hooks";
 import type { TabId, CustomVoice } from "./types";
 import { AppContext } from "./context/AppContext";
+import { WebSocketProvider } from "./context/WebSocketContext";
 import { useToast } from "./hooks/useToast";
 import { listVoices, getVoiceDetail } from "./services/voice-enroll";
 import { TabBar } from "./components/TabBar";
@@ -62,18 +63,20 @@ export function App() {
         setActiveTab,
       }}
     >
-      <Toast message={toast.message} isVisible={toast.isVisible} />
-      <TabBar
-        activeTab={activeTab}
-        tabs={TABS}
-        onTabChange={(id) => setActiveTab(id as TabId)}
-      />
-      <main class="flex-grow flex flex-col mt-4">
-        {activeTab === "asr" && <AsrPage />}
-        {activeTab === "tts" && <TtsPage />}
-        {activeTab === "clone" && <VoiceClonePage />}
-        {activeTab === "subtitle" && <SubtitlePage />}
-      </main>
+      <WebSocketProvider>
+        <Toast message={toast.message} isVisible={toast.isVisible} />
+        <TabBar
+          activeTab={activeTab}
+          tabs={TABS}
+          onTabChange={(id) => setActiveTab(id as TabId)}
+        />
+        <main class="flex-grow flex flex-col mt-4">
+          {activeTab === "asr" && <AsrPage />}
+          {activeTab === "tts" && <TtsPage />}
+          {activeTab === "clone" && <VoiceClonePage />}
+          {activeTab === "subtitle" && <SubtitlePage />}
+        </main>
+      </WebSocketProvider>
     </AppContext.Provider>
   );
 }

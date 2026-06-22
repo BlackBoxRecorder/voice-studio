@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback, useEffect } from 'preact/hooks';
+import { useRef, useState, useCallback, useEffect } from "preact/hooks";
 
 interface UsePollingOptions<T> {
   queryFn: () => Promise<{ status: string; data?: T }>;
@@ -61,7 +61,7 @@ export function usePolling<T>({
       pollCountRef.current++;
       setPollCount(pollCountRef.current);
 
-      if (pollCountRef.current > maxPolls) {
+      if (pollCountRef.current >= maxPolls) {
         cancel();
         onTimeoutRef.current?.();
         return;
@@ -69,17 +69,17 @@ export function usePolling<T>({
 
       try {
         const result = await queryFnRef.current();
-        if (result.status === 'SUCCEEDED') {
+        if (result.status === "SUCCEEDED") {
           cancel();
           onSuccessRef.current(result);
-        } else if (result.status === 'FAILED' || result.status === 'UNKNOWN') {
+        } else if (result.status === "FAILED" || result.status === "UNKNOWN") {
           cancel();
           onFailedRef.current?.(result);
         } else {
           onProgressRef.current?.(pollCountRef.current, maxPolls);
         }
       } catch (err) {
-        console.error('[Polling] 查询失败:', err);
+        console.error("[Polling] 查询失败:", err);
         // Continue polling
       }
     }, interval);

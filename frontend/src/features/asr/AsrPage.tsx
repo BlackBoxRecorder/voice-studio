@@ -1,6 +1,12 @@
-import { useState, useCallback, useRef, useMemo } from "preact/hooks";
+import {
+  useState,
+  useCallback,
+  useRef,
+  useMemo,
+  useEffect,
+} from "preact/hooks";
 import { useAppContext } from "../../context/AppContext";
-import { useWebSocket } from "../../hooks/useWebSocket";
+import { useWebSocketContext } from "../../context/WebSocketContext";
 import { useAudioRecorder } from "../../hooks/useAudioRecorder";
 import { usePolling } from "../../hooks/usePolling";
 import type {
@@ -173,10 +179,32 @@ export function AsrPage() {
     [appendTranscript, toast],
   );
 
-  // ---- WebSocket ----
-  const ws = useWebSocket(null, {
-    onMessage: handleWsMessage,
-  });
+  // ---- WebSocket (global) ----
+  const ws = useWebSocketContext();
+  const pendingRecordRef = useRef(false);
+  const pendingResumeRef = useRef(false);
+
+  // Register message handler (always up-to-date via ref pattern)
+  useEffect(() => {
+    ws.setOnMessage(handleWsMessage);
+    return () => ws.setOnMessage(() => {});
+  }, [ws.setOnMessage, handleWsMessage]);
+
+  // Close WS connection when AsrPage unmounts
+  useEffect(() => {
+    return () => {
+      ws.close();
+    };
+  }, [ws.close]);
+
+  // Notify user when reconnect attempts exhausted
+  useEffect(() => {
+    if (ws.reconnectExhausted) {
+      toast.show("连接失败，已达最大重连次数，请手动重试");
+      setStatusText("连接失败");
+      setStatusIndicatorClass("status-indicator error");
+    }
+  }, [ws.reconnectExhausted, toast]);
 
   // ---- Audio recorder ----
   const recorder = useAudioRecorder({
@@ -210,18 +238,29 @@ export function AsrPage() {
       setTranscriptData([]);
       setInterimText("");
       if (mode === "realtime") {
-        if (!ws.isConnected) {
-          toast.show("正在连接服务器，请稍候...");
-          ws.reconnect();
-          return;
-        }
         ws.send({ type: "start" });
       }
       setStatusText("正在录音...");
       setStatusIndicatorClass("status-indicator recording");
       toast.show("开始录音");
-    }, [mode, ws.isConnected, ws.send, ws.reconnect, toast]),
+    }, [mode, ws.send, toast]),
   });
+
+  // When WS connects and we're waiting to record or resume, proceed
+  useEffect(() => {
+    if (!ws.isConnected) return;
+    if (pendingRecordRef.current) {
+      pendingRecordRef.current = false;
+      recorder.start();
+    } else if (pendingResumeRef.current) {
+      pendingResumeRef.current = false;
+      ws.send({ type: "start" });
+      recorder.resume();
+      setStatusText("正在录音...");
+      setStatusIndicatorClass("status-indicator recording");
+      toast.show("继续录音");
+    }
+  }, [ws.isConnected, ws.send, recorder.start, toast]);
 
   // ---- Polling for file transcription ----
   usePolling<PollingResult>({
@@ -406,31 +445,46 @@ export function AsrPage() {
 
   // ---- Actions ----
   const handleStart = useCallback(async () => {
-    if (mode === "realtime" && !ws.isConnected) {
-      toast.show("正在连接服务器，请稍候...");
-      ws.reconnect();
-      return;
+    if (recorder.status === "recording" || recorder.status === "paused") return;
+
+    if (mode === "realtime") {
+      if (ws.isConnected) {
+        await recorder.start();
+      } else {
+        pendingRecordRef.current = true;
+        ws.connect();
+        toast.show("正在连接语音识别服务...");
+      }
+    } else {
+      await recorder.start();
     }
-    await recorder.start();
-  }, [mode, ws.isConnected, ws.reconnect, recorder, toast]);
+  }, [mode, ws.isConnected, ws.connect, recorder, toast]);
 
   const handleStop = useCallback(() => {
+    pendingRecordRef.current = false;
+    pendingResumeRef.current = false;
     recorder.stop();
     if (mode === "realtime") {
       ws.send({ type: "finish" });
+      ws.close();
       setStatusText("录音完成");
       toast.show("录音已停止");
     } else {
       setStatusText("录音完成，准备识别...");
       toast.show("录音完成，开始转写");
     }
-  }, [recorder, mode, ws.send, toast]);
+  }, [recorder, mode, ws.send, ws.close, toast]);
 
   const handleCancel = useCallback(() => {
+    pendingRecordRef.current = false;
+    pendingResumeRef.current = false;
     recorder.cancel();
+    if (mode === "realtime") {
+      ws.close();
+    }
     setStatusText("录音已取消");
     toast.show("录音已取消");
-  }, [recorder, toast]);
+  }, [recorder, mode, ws.close, toast]);
 
   const handlePause = useCallback(() => {
     recorder.pause();
@@ -442,9 +496,10 @@ export function AsrPage() {
   const handleResume = useCallback(() => {
     if (mode === "realtime") {
       if (!ws.isConnected) {
+        pendingResumeRef.current = true;
+        ws.connect();
         toast.show("正在连接服务器，请稍候...");
-        ws.reconnect();
-        return;
+        return; // 不在此处 resume，等 ws.isConnected 后在 useEffect 中处理
       }
       ws.send({ type: "start" });
     }
@@ -452,13 +507,16 @@ export function AsrPage() {
     setStatusText("正在录音...");
     setStatusIndicatorClass("status-indicator recording");
     toast.show("继续录音");
-  }, [recorder, mode, ws.isConnected, ws.send, ws.reconnect, toast]);
+  }, [recorder, mode, ws.isConnected, ws.connect, ws.send, toast]);
 
   const handleModeChange = useCallback(
     (newMode: RecognitionMode) => {
       if (recorder.status === "recording" || recorder.status === "paused") {
         recorder.stop();
       }
+      pendingRecordRef.current = false;
+      pendingResumeRef.current = false;
+      ws.close();
       setPollingEnabled(false);
       setMode(newMode);
       toast.show(
@@ -467,7 +525,7 @@ export function AsrPage() {
           : "已切换到录音后识别模式",
       );
     },
-    [recorder, toast],
+    [recorder, ws.close, toast],
   );
 
   const handleCopy = useCallback(async () => {
