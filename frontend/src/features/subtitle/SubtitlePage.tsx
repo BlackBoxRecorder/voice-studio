@@ -24,6 +24,10 @@ export function SubtitlePage() {
 
   const handleAudioSelected = useCallback((file: File | null) => {
     audioFileRef.current = file;
+    setSrtContent(null);
+    setPlainText(null);
+    setStatusText("");
+    setStatusClass("");
   }, []);
 
   const handleTextLoaded = useCallback((lines: string[]) => {
