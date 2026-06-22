@@ -207,6 +207,8 @@ export function AsrPage() {
       [toast],
     ),
     onStart: useCallback(() => {
+      setTranscriptData([]);
+      setInterimText("");
       if (mode === "realtime") {
         if (!ws.isConnected) {
           toast.show("正在连接服务器，请稍候...");

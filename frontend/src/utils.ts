@@ -81,6 +81,10 @@ function levenshteinDistance(str1: string, str2: string): number {
 }
 
 export function normalizePunctuation(text: string): string {
+  // 去除末尾不可见的 Unicode 格式字符（零宽空格、零宽连接符、BOM 等）
+  // 这些字符不会被 trim() 清除，但会干扰末尾标点检测
+  text = text.replace(/[\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]+$/, "");
+
   if (text.endsWith("\u{ff0c}")) {
     text = text.slice(0, -1) + "\u{3002}";
   }

@@ -16,10 +16,11 @@ export async function submitTranscription(audioBlob: Blob): Promise<string> {
 
 export async function queryTranscription(
   taskId: string,
-): Promise<PollingResult> {
-  return apiGet<PollingResult>(
+): Promise<{ status: string; data?: PollingResult }> {
+  const raw = await apiGet<PollingResult>(
     `${API_ENDPOINTS.TRANSCRIPTION_QUERY}/${taskId}`,
   );
+  return { status: raw.status, data: raw };
 }
 
 export { POLL_INTERVAL, MAX_POLL_COUNT };
