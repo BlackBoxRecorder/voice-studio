@@ -53,6 +53,7 @@ export function TtsPage() {
 
     setIsProcessing(true);
     setStatusText("");
+    setAudioSrc(null);
     try {
       const result =
         voiceMode === "basic"
