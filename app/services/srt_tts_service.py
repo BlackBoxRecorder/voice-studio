@@ -117,7 +117,7 @@ class SrtTtsService:
                 text=text,
                 voice=voice_id,
                 model=model,
-                rate=rate,
+                speech_rate=rate,
             )
 
             if not audio_data:

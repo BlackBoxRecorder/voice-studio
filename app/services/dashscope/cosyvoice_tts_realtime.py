@@ -40,7 +40,7 @@ def synthesize(
     text: str,
     voice: str,
     model: str = "cosyvoice-v3-flash",
-    format: AudioFormat | None = None,
+    format: AudioFormat | None = AudioFormat.MP3_48000HZ_MONO_256KBPS,
     volume: int = 50,
     speech_rate: float = 1.0,
     pitch_rate: float = 1.0,
@@ -149,7 +149,7 @@ class StreamingSynthesizer:
         self._synthesizer = SpeechSynthesizer(
             model=model,
             voice=voice,
-            format=format,
+            format=format or AudioFormat.MP3_48000HZ_MONO_256KBPS,
             volume=volume,
             speech_rate=speech_rate,
             pitch_rate=pitch_rate,
