@@ -59,10 +59,6 @@ MAX_UPLOAD_SIZE = 100 * 1024 * 1024  # 100MB
 TTS_BASIC_OUTPUT_PREFIX = "basic_tts_output_"
 TTS_CUSTOM_OUTPUT_PREFIX = "custom_voice_output_"
 
-# 语音注册轮询参数
-VOICE_ENROLL_MAX_ATTEMPTS = 20
-VOICE_ENROLL_POLL_INTERVAL = 5  # seconds
-
 # SRT 生成参数
 SRT_FALLBACK_DURATION_MS = 2000
 SRT_CHAR_DURATION_ESTIMATE_MS = 60  # 匹配失败时每字符估算时长（ms），用于粗略估算

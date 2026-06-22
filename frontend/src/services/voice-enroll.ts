@@ -1,8 +1,8 @@
 /** 声音注册服务 */
 
-import { API_ENDPOINTS } from '../config';
-import { apiGet, apiPost, apiDelete } from './api';
-import type { VoiceEnrollResult, VoiceEnrollPollResult } from '../types';
+import { API_ENDPOINTS } from "../config";
+import { apiGet, apiPost, apiDelete } from "./api";
+import type { VoiceEnrollResult } from "../types";
 
 interface VoiceListResponse {
   voices: Array<string | { voice_id?: string; id?: string }>;
@@ -11,7 +11,7 @@ interface VoiceListResponse {
 export async function listVoices(): Promise<string[]> {
   const data = await apiGet<VoiceListResponse>(API_ENDPOINTS.VOICE_ENROLL);
   return (data.voices || []).map((v) =>
-    typeof v === 'string' ? v : v.voice_id || v.id || '',
+    typeof v === "string" ? v : v.voice_id || v.id || "",
   );
 }
 
@@ -37,11 +37,11 @@ export async function enrollVoice(
   });
 }
 
-export async function pollVoiceStatus(
+export async function getVoiceStatus(
   voiceId: string,
-): Promise<VoiceEnrollPollResult> {
-  return apiGet<VoiceEnrollPollResult>(
-    `${API_ENDPOINTS.VOICE_ENROLL}${voiceId}/poll-status`,
+): Promise<{ status: string; raw_status?: string }> {
+  return apiGet<{ status: string; raw_status?: string }>(
+    `${API_ENDPOINTS.VOICE_ENROLL}${voiceId}/status`,
   );
 }
 

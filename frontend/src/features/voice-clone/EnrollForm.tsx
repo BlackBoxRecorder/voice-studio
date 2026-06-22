@@ -1,7 +1,8 @@
 import { useState, useCallback } from "preact/hooks";
 import { useAppContext } from "../../context/AppContext";
 import { uploadFile } from "../../services/upload";
-import { enrollVoice, pollVoiceStatus } from "../../services/voice-enroll";
+import { enrollVoice, getVoiceStatus } from "../../services/voice-enroll";
+import { usePolling } from "../../hooks/usePolling";
 import { FileDropZone } from "../../components/FileDropZone";
 
 interface EnrollFormProps {
@@ -15,11 +16,45 @@ export function EnrollForm({ onEnrollComplete }: EnrollFormProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [buttonLabel, setButtonLabel] = useState("上传并克隆音色");
 
+  // 轮询状态
+  const [pollingVoiceId, setPollingVoiceId] = useState<string | null>(null);
+
   const prefixValid = /^[a-zA-Z0-9]+$/.test(prefix) && prefix.length < 10;
 
   const handleFileSelect = useCallback((f: File) => {
     setFile(f);
   }, []);
+
+  // 前端驱动的轮询：每 2 秒查一次，最多 20 次（共 40 秒）
+  usePolling({
+    queryFn: () => getVoiceStatus(pollingVoiceId!),
+    interval: 2000,
+    maxPolls: 20,
+    enabled: !!pollingVoiceId,
+    onSuccess: () => {
+      toast.show("音色克隆成功！");
+      setFile(null);
+      setPollingVoiceId(null);
+      setIsProcessing(false);
+      setButtonLabel("上传并克隆音色");
+      onEnrollComplete();
+    },
+    onFailed: (result) => {
+      toast.show("音色克隆失败: " + (result.status || "未知原因"));
+      setPollingVoiceId(null);
+      setIsProcessing(false);
+      setButtonLabel("上传并克隆音色");
+    },
+    onTimeout: () => {
+      toast.show("音色克隆超时，请稍后在音色列表中查看状态");
+      setPollingVoiceId(null);
+      setIsProcessing(false);
+      setButtonLabel("上传并克隆音色");
+    },
+    onProgress: (count, max) => {
+      setButtonLabel(`正在克隆中... (${count}/${max})`);
+    },
+  });
 
   const handleEnroll = async () => {
     if (!prefixValid) return;
@@ -36,19 +71,10 @@ export function EnrollForm({ onEnrollComplete }: EnrollFormProps) {
       setButtonLabel("正在创建音色...");
       const result = await enrollVoice(audioUrl, prefix, "cosyvoice-v3.5-plus");
 
-      setButtonLabel("正在轮询状态...");
-      const pollResult = await pollVoiceStatus(result.voice_id);
-
-      if (pollResult.status === "completed") {
-        toast.show("音色克隆成功！");
-        setFile(null);
-        onEnrollComplete();
-      } else {
-        toast.show("状态异常: " + (pollResult.message || ""));
-      }
+      // 启动前端轮询
+      setPollingVoiceId(result.voice_id);
     } catch (e) {
       toast.show("异常: " + (e instanceof Error ? e.message : String(e)));
-    } finally {
       setIsProcessing(false);
       setButtonLabel("上传并克隆音色");
     }

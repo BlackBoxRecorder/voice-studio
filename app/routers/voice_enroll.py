@@ -1,13 +1,11 @@
 """声音克隆 CRUD 路由"""
 
-import asyncio
 import logging
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from app.config import VOICE_ENROLL_MAX_ATTEMPTS, VOICE_ENROLL_POLL_INTERVAL
 from app.models import CreateVoiceRequest, UpdateVoiceRequest
 from app.utils import handle_exceptions
 from app.services.dashscope import voice_enroll as ve
@@ -80,74 +78,34 @@ def query_voice(voice_id: str):
     )
 
 
-# 音色克隆终端状态集合
-FINAL_STATES = {"OK", "UNDEPLOYED", "FAILED"}
+# 音色克隆终态 → usePolling 状态映射
+_STATUS_MAP = {
+    "OK": "SUCCEEDED",
+    "UNDEPLOYED": "FAILED",
+    "FAILED": "FAILED",
+}
 
 
-@router.get("/{voice_id}/poll-status")
-@handle_exceptions("Polling voice status")
-async def poll_voice_status(voice_id: str):
-    """音色克隆状态轮询
+@router.get("/{voice_id}/status")
+@handle_exceptions("Querying voice status")
+def get_voice_status(voice_id: str):
+    """单次查询音色克隆状态（前端轮询驱动）
 
     Args:
         voice_id: 音色ID
 
     Returns:
-        包含 status, message, voice_id, final_status, attempts 的 JSON 响应
+        包含 status(SUCCEEDED/FAILED/PENDING), voice_id, raw_status 的 JSON 响应
     """
-    for attempt in range(VOICE_ENROLL_MAX_ATTEMPTS):
-        try:
-            _, voice_info = ve.query_voice(voice_id=voice_id)
-            status = voice_info.get("status")
-
-            if status == "OK":
-                return JSONResponse(
-                    content={
-                        "status": "completed",
-                        "message": "Voice is ready for synthesis.",
-                        "voice_id": voice_id,
-                        "final_status": status,
-                        "attempts": attempt + 1,
-                    }
-                )
-            elif status in FINAL_STATES:
-                return JSONResponse(
-                    content={
-                        "status": "failed",
-                        "message": f"Voice processing failed with status: {status}. Please check audio quality or contact support.",
-                        "voice_id": voice_id,
-                        "final_status": status,
-                        "attempts": attempt + 1,
-                    }
-                )
-            else:
-                if attempt < VOICE_ENROLL_MAX_ATTEMPTS - 1:
-                    await asyncio.sleep(VOICE_ENROLL_POLL_INTERVAL)
-                else:
-                    return JSONResponse(
-                        content={
-                            "status": "timeout",
-                            "message": "Polling timed out. The voice is not ready after several attempts.",
-                            "voice_id": voice_id,
-                            "final_status": status,
-                            "attempts": attempt + 1,
-                        }
-                    )
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.warning(f"Voice status polling attempt {attempt + 1} failed: {e}")
-            if attempt < VOICE_ENROLL_MAX_ATTEMPTS - 1:
-                await asyncio.sleep(VOICE_ENROLL_POLL_INTERVAL)
-            else:
-                return JSONResponse(
-                    content={
-                        "status": "error",
-                        "message": f"Error during status polling: {str(e)}",
-                        "voice_id": voice_id,
-                        "attempts": attempt + 1,
-                    }
-                )
+    _, voice_info = ve.query_voice(voice_id=voice_id)
+    raw_status = voice_info.get("status", "")
+    return JSONResponse(
+        content={
+            "status": _STATUS_MAP.get(raw_status, "PENDING"),
+            "voice_id": voice_id,
+            "raw_status": raw_status,
+        }
+    )
 
 
 @router.put("/{voice_id}")

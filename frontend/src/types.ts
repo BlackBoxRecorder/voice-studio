@@ -96,12 +96,6 @@ export interface VoiceEnrollResult {
   detail?: string;
 }
 
-// 声音注册轮询结果
-export interface VoiceEnrollPollResult {
-  status: string;
-  message?: string;
-}
-
 // 字幕对齐结果
 export interface SubtitleAlignResult {
   success: boolean;
