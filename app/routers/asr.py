@@ -1,12 +1,17 @@
 """ASR 路由 - 文件转写 REST API"""
 
+import base64
 import logging
+import os
+import uuid
 
+import httpx
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse
 
 from app.config import (
     DASHSCOPE_API_KEY,
+    UPLOADS_DIR,
 )
 from app.services.dashscope import fun_asr
 from app.utils import handle_exceptions
@@ -32,15 +37,9 @@ async def transcription_submit(
         raise HTTPException(status_code=500, detail="未配置 DASHSCOPE_API_KEY")
 
     # 保存上传文件到本地
-    import os
-
     audio_data = await audio.read()
     ext = os.path.splitext(audio.filename or "audio.wav")[1] or ".wav"
-    import uuid
-
     filename = f"transcription_{uuid.uuid4().hex[:8]}{ext}"
-
-    from app.config import UPLOADS_DIR
 
     upload_path = UPLOADS_DIR / filename
     upload_path.parent.mkdir(exist_ok=True)
@@ -48,8 +47,6 @@ async def transcription_submit(
         f.write(audio_data)
 
     # 提交 Fun-ASR 转写任务（需要公网 URL，此处先用 base64 data URI）
-    import base64
-
     mime_type = audio.content_type or "audio/wav"
     base64_audio = base64.b64encode(audio_data).decode("utf-8")
     data_uri = f"data:{mime_type};base64,{base64_audio}"
@@ -91,8 +88,6 @@ async def transcription_query(task_id: str):
                     logger.info(f"[FunASR] 下载转写结果: url={transcription_url}")
                     if transcription_url:
                         try:
-                            import httpx
-
                             async with httpx.AsyncClient(timeout=30.0) as client:
                                 resp = await client.get(transcription_url)
                                 resp.raise_for_status()

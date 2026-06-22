@@ -41,9 +41,17 @@ export function TtsPage() {
     }
   }, [voiceMode, refreshCustomVoices]);
 
+  const MAX_TEXT_LENGTH = 20000;
+
   const handleTextSynthesize = async () => {
     if (!text) {
       toast.show("请输入文本");
+      return;
+    }
+    if (text.length > MAX_TEXT_LENGTH) {
+      toast.show(
+        `文本过长，最多支持 ${MAX_TEXT_LENGTH} 字符，当前 ${text.length} 字符`,
+      );
       return;
     }
     if (!selectedVoice) {

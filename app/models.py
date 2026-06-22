@@ -14,13 +14,13 @@ class UpdateVoiceRequest(BaseModel):
 
 
 class CustomVoiceSynthesisRequest(BaseModel):
-    text: str
+    text: str = Field(..., max_length=20000)
     voice_id: str
     instruction: str | None = Field(default=None, max_length=100)
 
 
 class BasicSynthesisRequest(BaseModel):
-    text: str
+    text: str = Field(..., max_length=20000)
     voice: str = "longanyang"
     rate: float = Field(default=1.0, ge=0.5, le=2.0)
 
