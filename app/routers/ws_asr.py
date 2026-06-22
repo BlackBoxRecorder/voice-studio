@@ -162,7 +162,15 @@ async def websocket_asr_endpoint(websocket: WebSocket):
                             "message": "音频 base64 解码失败",
                         })
                         continue
-                    recognizer.send_audio_frame(audio_bytes)
+                    try:
+                        recognizer.send_audio_frame(audio_bytes)
+                    except Exception as e:
+                        logger.warning(f"[WS ASR] 发送音频帧失败，识别器已断开: {e}")
+                        recognizer = None
+                        await websocket.send_json({
+                            "type": "error",
+                            "message": "语音识别会话已断开，请重新开始录音",
+                        })
 
             elif msg_type in ("stop", "finish"):
                 logger.info("[WS ASR] 客户端请求结束识别")

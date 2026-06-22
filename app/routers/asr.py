@@ -88,6 +88,7 @@ async def transcription_query(task_id: str):
             for item in results:
                 if item.get("subtask_status") == "SUCCEEDED":
                     transcription_url = item.get("transcription_url")
+                    logger.info(f"[FunASR] 下载转写结果: url={transcription_url}")
                     if transcription_url:
                         try:
                             import httpx

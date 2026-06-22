@@ -17,11 +17,7 @@ import {
   mergeTranscriptText,
   formatDuration,
 } from "../../utils";
-import {
-  MAX_TRANSCRIPT_ENTRIES,
-  ASR_DEFAULT_REALTIME_MODEL,
-  ASR_DEFAULT_FILE_MODEL,
-} from "../../config";
+import { MAX_TRANSCRIPT_ENTRIES } from "../../config";
 import { submitTranscription, queryTranscription } from "../../services/asr";
 import { ModeSelector } from "./ModeSelector";
 import { RecordControls } from "./RecordControls";
@@ -32,8 +28,7 @@ export function AsrPage() {
   const { toast } = useAppContext();
 
   const [mode, setMode] = useState<RecognitionMode>("realtime");
-  const model =
-    mode === "realtime" ? ASR_DEFAULT_REALTIME_MODEL : ASR_DEFAULT_FILE_MODEL;
+
   const [transcriptData, setTranscriptData] = useState<TranscriptEntry[]>([]);
   const [displayMode, setDisplayMode] = useState<DisplayMode>("timestamp");
   const [interimText, setInterimText] = useState("");
@@ -443,11 +438,19 @@ export function AsrPage() {
   }, [recorder, toast]);
 
   const handleResume = useCallback(() => {
+    if (mode === "realtime") {
+      if (!ws.isConnected) {
+        toast.show("正在连接服务器，请稍候...");
+        ws.reconnect();
+        return;
+      }
+      ws.send({ type: "start" });
+    }
     recorder.resume();
     setStatusText("正在录音...");
     setStatusIndicatorClass("status-indicator recording");
     toast.show("继续录音");
-  }, [recorder, toast]);
+  }, [recorder, mode, ws.isConnected, ws.send, ws.reconnect, toast]);
 
   const handleModeChange = useCallback(
     (newMode: RecognitionMode) => {
