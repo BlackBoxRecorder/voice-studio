@@ -1,5 +1,6 @@
 """字幕生成路由 — 基于 DashScope Fun-ASR 异步转写生成 SRT 字幕"""
 
+import asyncio
 import os
 import logging
 import traceback
@@ -97,7 +98,7 @@ async def subtitle_align(
     try:
         # ---- 1. 上传音频到 OSS 获取公网 URL ----
         try:
-            audio_url = upload_to_oss(audio_data, ext)
+            audio_url = await asyncio.to_thread(upload_to_oss, audio_data, ext)
         except RuntimeError as e:
             return _error_response(f"OSS 上传失败，请检查 OSS 配置: {e}")
 
@@ -105,19 +106,23 @@ async def subtitle_align(
 
         # ---- 2. 提交 Fun-ASR 转写任务 ----
         try:
-            task_id = fun_asr.submit_task(audio_url, diarization_enabled=diarization)
+            task_id = await asyncio.to_thread(
+                fun_asr.submit_task, audio_url, diarization_enabled=diarization
+            )
         except RuntimeError as e:
             return _error_response(f"Fun-ASR 任务提交失败: {e}")
 
         # ---- 3. 等待转写完成 ----
         try:
-            transcription_url = fun_asr.wait_task(task_id)
+            transcription_url = await asyncio.to_thread(fun_asr.wait_task, task_id)
         except RuntimeError as e:
             return _error_response(f"Fun-ASR 转写失败: {e}")
 
         # ---- 4. 下载转写结果 ----
         try:
-            result_data = fun_asr.download_result(transcription_url)
+            result_data = await asyncio.to_thread(
+                fun_asr.download_result, transcription_url
+            )
         except Exception as e:
             logger.error(f"[Subtitle] 下载转写结果失败: {e}")
             return _error_response(f"下载转写结果失败: {e}")
