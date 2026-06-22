@@ -150,7 +150,7 @@ def download_result(transcription_url: str) -> dict:
         完整转写结果 dict（含 transcripts[].sentences[]）
     """
     logger.info(f"[FunASR] 下载转写结果: url={transcription_url}")
-    response = urllib_request.urlopen(transcription_url)
+    response = urllib_request.urlopen(transcription_url, timeout=5)
     result_data = json.loads(response.read().decode("utf-8"))
     logger.info(
         f"[FunASR] 结果下载完成: transcripts={len(result_data.get('transcripts', []))}"
