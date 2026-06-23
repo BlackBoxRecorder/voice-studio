@@ -20,7 +20,9 @@ export const API_ENDPOINTS = {
   UPLOAD: "/api/upload/",
   TTS_BASIC: "/api/tts/basic-synthesis/",
   TTS_CUSTOM: "/api/tts/custom-voice-synthesis/",
-  TTS_SRT_SYNTHESIS: "/api/tts/srt-synthesis/",
+  TTS_SRT_SYNTHESIS_SUBMIT: "/api/tts/srt-synthesis/submit",
+  TTS_SRT_SYNTHESIS_STATUS: (taskId: string) =>
+    `/api/tts/srt-synthesis/${taskId}/status`,
   VOICE_ENROLL: "/api/voice-enroll/",
 } as const;
 

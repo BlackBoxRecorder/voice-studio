@@ -3,13 +3,16 @@ import { useAppContext } from "../../context/AppContext";
 import {
   synthesizeBasic,
   synthesizeCustom,
-  synthesizeFromSrt,
+  submitSrtTask,
+  querySrtTaskStatus,
 } from "../../services/tts";
+import { usePolling } from "../../hooks/usePolling";
 import { weightedCharCount } from "../../utils";
 import { Modal } from "../../components/Modal";
 import { VoiceSelector } from "./VoiceSelector";
 import { TextInput } from "./TextInput";
 import { SrtUploader } from "./SrtUploader";
+import type { SrtTaskResultData } from "../../types";
 
 type TtsMode = "text" | "srt";
 
@@ -29,6 +32,9 @@ export function TtsPage() {
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const srtFileRef = useRef<File | null>(null);
+  const [taskId, setTaskId] = useState<string | null>(null);
+  const [srtProgress, setSrtProgress] = useState({ done: 0, total: 0 });
+  const lastSrtErrorRef = useRef<string | undefined>(undefined);
 
   const handleSrtFileSelected = useCallback((file: File | null) => {
     srtFileRef.current = file;
@@ -40,6 +46,61 @@ export function TtsPage() {
       refreshCustomVoices();
     }
   }, [voiceMode, refreshCustomVoices]);
+
+  // ---- SRT 合成轮询 ----
+  const srtPolling = usePolling<SrtTaskResultData>({
+    queryFn: async () => {
+      if (!taskId) throw new Error("no task");
+      const res = await querySrtTaskStatus(taskId);
+      // 更新进度显示
+      if (res.progress) {
+        setSrtProgress(res.progress);
+        setStatusText(
+          `合成中... ${res.progress.done}/${res.progress.total} 片段`,
+        );
+      }
+      // 预存错误信息，供 onFailed 使用
+      if (res.status === "FAILED" || res.status === "UNKNOWN") {
+        lastSrtErrorRef.current = res.error;
+      }
+      return {
+        status: res.status,
+        data: res.result,
+      };
+    },
+    interval: 2000,
+    maxPolls: 900,
+    enabled: false,
+    onSuccess: (result) => {
+      const r = result.data;
+      if (r?.output_file) {
+        setAudioSrc(r.output_file);
+        setStatusText(
+          `合成完成 ✓ 共 ${r.segments_count} 个片段，` +
+            `总时长 ${((r.total_duration_ms || 0) / 1000).toFixed(1)}s`,
+        );
+        toast.show("SRT 语音合成完成");
+        setTimeout(() => audioRef.current?.play(), 100);
+      } else {
+        setStatusText("合成失败");
+        toast.show("合成失败：未返回有效结果");
+      }
+      setIsProcessing(false);
+    },
+    onFailed: () => {
+      setStatusText("合成失败");
+      toast.show("合成失败: " + (lastSrtErrorRef.current || "未知错误"));
+      setIsProcessing(false);
+    },
+    onTimeout: () => {
+      setStatusText("合成超时");
+      toast.show("合成超时，请减少 SRT 片段数量后重试");
+      setIsProcessing(false);
+    },
+    onProgress: () => {
+      // 进度通过 queryFn 内部的 setSrtProgress 更新
+    },
+  });
 
   const MAX_TEXT_LENGTH = 20000;
 
@@ -98,34 +159,29 @@ export function TtsPage() {
 
     setIsProcessing(true);
     setAudioSrc(null);
-    setStatusText("正在解析 SRT 文件并合成语音...");
+    setStatusText("正在提交合成任务...");
+    setSrtProgress({ done: 0, total: 0 });
+    lastSrtErrorRef.current = undefined;
 
     try {
-      const result = await synthesizeFromSrt(
+      // 步骤 1：提交任务，立即获得 task_id
+      const { task_id } = await submitSrtTask(
         srtFileRef.current,
         selectedVoice,
         voiceMode,
         rate,
       );
+      setTaskId(task_id);
+      setStatusText("任务已提交，正在合成中...");
 
-      if (result.success && result.output_file) {
-        setAudioSrc(result.output_file);
-        setStatusText(
-          `合成完成 ✓ 共 ${result.segments_count} 个片段，` +
-            `总时长 ${((result.total_duration_ms || 0) / 1000).toFixed(1)}s`,
-        );
-        toast.show("SRT 语音合成完成");
-        setTimeout(() => audioRef.current?.play(), 100);
-      } else {
-        throw new Error(result.error || "合成失败，未返回有效结果");
-      }
+      // 步骤 2：启动轮询
+      srtPolling.restart();
     } catch (err) {
-      console.error("[SRT TTS] 合成失败:", err);
-      setStatusText("合成失败");
+      console.error("[SRT TTS] 任务提交失败:", err);
+      setStatusText("提交失败");
       toast.show(
-        "合成失败: " + (err instanceof Error ? err.message : String(err)),
+        "提交失败: " + (err instanceof Error ? err.message : String(err)),
       );
-    } finally {
       setIsProcessing(false);
     }
   };
@@ -292,7 +348,19 @@ export function TtsPage() {
             </button>
 
             {ttsMode === "srt" && statusText && (
-              <span class="text-xs text-gray-500">{statusText}</span>
+              <div class="flex items-center gap-3">
+                {srtProgress.total > 0 && (
+                  <div class="w-32 h-2 bg-gray-200 rounded-full overflow-hidden flex-shrink-0">
+                    <div
+                      class="h-full bg-primary-500 rounded-full transition-all duration-300"
+                      style={{
+                        width: `${(srtProgress.done / srtProgress.total) * 100}%`,
+                      }}
+                    />
+                  </div>
+                )}
+                <span class="text-xs text-gray-500">{statusText}</span>
+              </div>
             )}
 
             {audioSrc && (

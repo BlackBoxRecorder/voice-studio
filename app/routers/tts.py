@@ -1,5 +1,6 @@
 """TTS 路由 - 文字转语音"""
 
+import asyncio
 import logging
 
 from fastapi import APIRouter, UploadFile, File, Form
@@ -13,6 +14,7 @@ from app.models import (
 from app.utils import handle_exceptions, weighted_char_count
 from app.services.srt_parser import parse_srt
 from app.services.srt_tts_service import SrtTtsService, save_audio_file
+from app.services.task_manager import task_manager, TaskStatus
 from app.services.dashscope import cosyvoice_tts
 
 logger = logging.getLogger(__name__)
@@ -46,24 +48,27 @@ def basic_synthesis(request: BasicSynthesisRequest):
     )
 
 
-@router.post("/srt-synthesis/")
-async def srt_synthesis(
+@router.post("/srt-synthesis/submit")
+@handle_exceptions("SRT synthesis submit")
+async def srt_synthesis_submit(
     srt_file: UploadFile = File(...),
     voice_id: str = Form(...),
     voice_type: str = Form("basic"),
     rate: float = Form(1.0),
 ):
-    """根据 SRT 字幕文件合成语音
+    """提交 SRT 字幕语音合成任务，立即返回 task_id
 
-    解析 SRT 文件中的时间戳，逐段合成语音并确保时间轴同步。
+    解析 SRT 文件后创建后台任务异步合成，前端通过
+    GET /srt-synthesis/{task_id}/status 轮询进度。
 
     Args:
         srt_file: SRT 字幕文件
         voice_id: 音色 ID（预设音色或自定义音色）
         voice_type: 音色类型 ("basic" 或 "custom"，默认 "basic")
+        rate: 语速 [0.5, 2.0]
 
     Returns:
-        包含 success, output_file, total_duration_ms, segments_count 的 JSON 响应
+        {"task_id": "abc123"}
     """
     # 读取并解析 SRT 文件
     try:
@@ -72,65 +77,110 @@ async def srt_synthesis(
         srt_segments = parse_srt(srt_text)
     except UnicodeDecodeError:
         return JSONResponse(
-            content=SrtSynthesisResponse(
-                success=False,
-                error="SRT 文件编码错误，请使用 UTF-8 编码",
-            ).model_dump()
+            content={"error": "SRT 文件编码错误，请使用 UTF-8 编码"},
+            status_code=400,
         )
     except ValueError as e:
         return JSONResponse(
-            content=SrtSynthesisResponse(
-                success=False,
-                error=f"SRT 文件解析失败: {e}",
-            ).model_dump()
+            content={"error": f"SRT 文件解析失败: {e}"},
+            status_code=400,
         )
 
-    # 调用 SRT TTS 合成服务
-    try:
-        service = SrtTtsService()
-        audio_data, total_duration_ms, segments_count = await service.synthesize(
-            srt_segments=srt_segments,
-            voice_id=voice_id,
-            voice_type=voice_type,
-            rate=rate,
-        )
-    except ValueError as e:
+    # 校验片段数
+    if not srt_segments:
         return JSONResponse(
-            content=SrtSynthesisResponse(
-                success=False,
-                error=f"语音合成失败: {e}",
-            ).model_dump()
-        )
-    except Exception as e:
-        logger.error(f"[SRT TTS] 合成异常: {e}")
-        return JSONResponse(
-            content=SrtSynthesisResponse(
-                success=False,
-                error="语音合成过程中发生内部错误",
-            ).model_dump()
+            content={"error": "SRT 文件无有效片段"},
+            status_code=400,
         )
 
-    # 保存音频文件
-    try:
-        filename, output_path = save_audio_file(audio_data)
-    except Exception as e:
-        logger.error(f"[SRT TTS] 文件保存失败: {e}")
+    MAX_SRT_SEGMENTS = 500
+    if len(srt_segments) > MAX_SRT_SEGMENTS:
         return JSONResponse(
-            content=SrtSynthesisResponse(
-                success=False,
-                error="音频文件保存失败",
-            ).model_dump()
+            content={
+                "error": (
+                    f"SRT 片段数超过上限（最多 {MAX_SRT_SEGMENTS} 个），"
+                    f"当前 {len(srt_segments)} 个"
+                )
+            },
+            status_code=400,
         )
 
-    return JSONResponse(
-        content=SrtSynthesisResponse(
-            success=True,
-            output_file=output_path,
-            total_duration_ms=total_duration_ms,
-            segments_count=segments_count,
-            detail="合成完成",
-        ).model_dump()
-    )
+    # 创建任务
+    info = task_manager.create(len(srt_segments))
+
+    # 启动后台协程执行合成
+    async def run_synthesis() -> None:
+        try:
+            service = SrtTtsService()
+
+            def on_progress(done: int, total: int) -> None:
+                task_manager.update_progress(info.task_id, done)
+
+            audio_data, total_ms, count = await service.synthesize_with_progress(
+                srt_segments=srt_segments,
+                voice_id=voice_id,
+                voice_type=voice_type,
+                rate=rate,
+                on_progress=on_progress,
+            )
+
+            filename, output_path = save_audio_file(audio_data)
+            task_manager.mark_succeeded(
+                info.task_id,
+                {
+                    "output_file": output_path,
+                    "total_duration_ms": total_ms,
+                    "segments_count": count,
+                },
+            )
+        except Exception as e:
+            logger.error(f"[SRT TTS] 任务 {info.task_id} 失败: {e}")
+            task_manager.mark_failed(info.task_id, str(e))
+
+    info._task = asyncio.create_task(run_synthesis())
+
+    return JSONResponse(content={"task_id": info.task_id})
+
+
+@router.get("/srt-synthesis/{task_id}/status")
+async def srt_synthesis_status(task_id: str):
+    """查询 SRT 合成任务状态
+
+    Args:
+        task_id: 提交任务时返回的任务 ID
+
+    Returns:
+        {
+            "status": "PENDING" | "PROCESSING" | "SUCCEEDED" | "FAILED",
+            "progress": {"done": 15, "total": 80},
+            "result": {...},  // 仅在 SUCCEEDED 时包含
+            "error": "..."     // 仅在 FAILED 时包含
+        }
+    """
+    info = task_manager.get(task_id)
+    if info is None:
+        return JSONResponse(
+            content={
+                "status": "UNKNOWN",
+                "error": "任务不存在或已过期",
+            },
+            status_code=200,
+        )
+
+    response: dict = {
+        "status": info.status.value,
+        "progress": {
+            "done": info.progress,
+            "total": info.total_segments,
+        },
+    }
+
+    if info.status == TaskStatus.SUCCEEDED:
+        response["result"] = info.result
+    elif info.status == TaskStatus.FAILED:
+        response["error"] = info.error
+
+    return response
 
 
 @router.post("/custom-voice-synthesis/")

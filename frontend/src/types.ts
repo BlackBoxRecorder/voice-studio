@@ -112,7 +112,7 @@ export interface UploadResult {
   detail?: string;
 }
 
-// SRT 合成结果
+// SRT 合成结果（同步模式响应）
 export interface SrtSynthesisResult {
   success: boolean;
   output_file?: string;
@@ -120,4 +120,11 @@ export interface SrtSynthesisResult {
   segments_count?: number;
   detail?: string;
   error?: string;
+}
+
+// SRT 后台任务轮询结果数据（不含 success 字段，由外层 status 表示）
+export interface SrtTaskResultData {
+  output_file?: string;
+  total_duration_ms?: number;
+  segments_count?: number;
 }

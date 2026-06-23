@@ -1,5 +1,6 @@
 """FastAPI 应用入口"""
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -10,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import HOST, PORT, ALLOWED_ORIGINS, FILES_DIR, UPLOADS_DIR, STATIC_DIR
 from app.routers import asr, tts, voice_enroll, upload, ws_asr, subtitle
+from app.services.task_manager import task_manager
 
 logging.basicConfig(
     level=logging.INFO,
@@ -27,7 +29,22 @@ async def lifespan(app: FastAPI):
     logger.info(f"Files directory: {FILES_DIR.absolute()}")
     logger.info(f"Uploads directory: {UPLOADS_DIR.absolute()}")
 
+    # 启动过期任务清理协程
+    async def _cleanup_loop() -> None:
+        while True:
+            await asyncio.sleep(600)  # 每 10 分钟
+            task_manager.cleanup_expired()
+
+    cleanup_task = asyncio.create_task(_cleanup_loop())
+
     yield
+
+    # 关闭时取消清理协程
+    cleanup_task.cancel()
+    try:
+        await cleanup_task
+    except asyncio.CancelledError:
+        pass
 
 
 app = FastAPI(
