@@ -32,6 +32,7 @@ export function usePolling<T>({
   const [isPolling, setIsPolling] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval>>();
   const pollCountRef = useRef(0);
+  const genRef = useRef(0);
 
   const queryFnRef = useRef(queryFn);
   const onSuccessRef = useRef(onSuccess);
@@ -56,12 +57,15 @@ export function usePolling<T>({
     pollCountRef.current = 0;
     setPollCount(0);
     setIsPolling(true);
+    genRef.current++;
 
     intervalRef.current = setInterval(async () => {
+      const currentGen = genRef.current;
       pollCountRef.current++;
       setPollCount(pollCountRef.current);
 
       if (pollCountRef.current >= maxPolls) {
+        if (genRef.current !== currentGen) return;
         cancel();
         onTimeoutRef.current?.();
         return;
@@ -69,6 +73,7 @@ export function usePolling<T>({
 
       try {
         const result = await queryFnRef.current();
+        if (genRef.current !== currentGen) return; // stale session, discard
         if (result.status === "SUCCEEDED") {
           cancel();
           onSuccessRef.current(result);
@@ -79,6 +84,7 @@ export function usePolling<T>({
           onProgressRef.current?.(pollCountRef.current, maxPolls);
         }
       } catch (err) {
+        if (genRef.current !== currentGen) return; // ignore stale error
         console.error("[Polling] 查询失败:", err);
         // Continue polling
       }
