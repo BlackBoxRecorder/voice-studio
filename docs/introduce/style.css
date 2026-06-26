@@ -24,7 +24,7 @@
   --card-radius-md: 8px;
   --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   --card-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.08);
-  --max-width: 880px;
+  --max-width: 1060px;
 }
 
 /* --- 基础重置 --- */
@@ -185,7 +185,7 @@ a:hover {
   background: var(--color-card-bg);
   border: 1px solid var(--color-card-border);
   border-radius: var(--card-radius-lg);
-  padding: 20px;
+  padding: 24px;
   box-shadow: var(--card-shadow);
   transition: box-shadow 0.25s ease, transform 0.25s ease;
   text-align: left;
@@ -202,13 +202,13 @@ a:hover {
 }
 
 .feature-card-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 650;
   color: var(--color-text-primary);
 }
 
 .feature-card-tags {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-text-muted);
   margin-top: 4px;
 }
@@ -236,7 +236,7 @@ a:hover {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: 14px;
-  max-width: 720px;
+  max-width: var(--max-width);
   margin: 0 auto;
   padding: 0 24px 56px;
 }
@@ -273,6 +273,27 @@ a:hover {
   line-height: 1.5;
 }
 
+/* --- 演示视频 --- */
+.demo-section {
+  background: var(--color-bg-section);
+  padding: 56px 24px;
+  text-align: center;
+}
+
+.demo-video-wrapper {
+  max-width: 720px;
+  margin: 0 auto;
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--card-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--card-shadow);
+}
+
+.demo-video {
+  width: 100%;
+  display: block;
+}
+
 /* --- 快速开始 CTA --- */
 .cta-section {
   background: var(--color-cta-bg);
@@ -293,11 +314,36 @@ a:hover {
 }
 
 .cta-steps {
-  display: flex;
-  gap: 16px;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
   margin-top: 24px;
-  flex-wrap: wrap;
+  max-width: 500px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.cta-button-wrap {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.cta-github-btn {
+  display: inline-block;
+  padding: 10px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: var(--card-radius-md);
+  color: var(--color-cta-text);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.cta-github-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.6);
+  color: var(--color-cta-text);
 }
 
 .cta-step {
@@ -319,6 +365,8 @@ a:hover {
   opacity: 0.75;
   margin-top: 4px;
   font-family: "SF Mono", "Fira Code", "Fira Mono", monospace;
+  word-break: break-all;
+  overflow-wrap: break-word;
 }
 
 /* --- Footer --- */
@@ -362,9 +410,13 @@ a:hover {
     padding: 0 16px 40px;
   }
 
+  .demo-video-wrapper {
+    max-width: 100%;
+  }
+
   .cta-steps {
-    flex-direction: column;
-    align-items: center;
+    grid-template-columns: 1fr;
+    max-width: 100%;
   }
 
   .cta-step {

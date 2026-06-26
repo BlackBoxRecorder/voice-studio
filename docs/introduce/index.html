@@ -16,6 +16,10 @@
       <li><a href="#features">功能</a></li>
       <li><a href="#tech">技术</a></li>
       <li><a href="#start">开始</a></li>
+      <li><a href="https://github.com/BlackBoxRecorder/voice-studio#" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" style="vertical-align: -2px; margin-right: 4px;"><path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a></li>
     </ul>
   </nav>
 
@@ -27,6 +31,19 @@
       一站式语音处理平台 — 语音转文字、文字转语音、声音克隆、字幕生成，四大能力赋能你的内容创作
     </p>
   </header>
+
+  <!-- ===== 演示视频 ===== -->
+  <section id="demo" class="demo-section">
+    <div class="section-header">
+      <h2 class="section-title">演示视频</h2>
+      <p class="section-desc">快速了解 Voice Studio 的完整工作流</p>
+    </div>
+    <div class="demo-video-wrapper">
+      <video class="demo-video" controls src="images/video-introduce.mp4">
+        您的浏览器不支持视频播放
+      </video>
+    </div>
+  </section>
 
   <!-- ===== 核心功能 ===== -->
   <section id="features" class="section">
@@ -41,7 +58,7 @@
     <article class="feature-card">
       <div class="feature-card-icon">🎙️</div>
       <h3 class="feature-card-title">语音转文字</h3>
-      <p class="feature-card-tags">实时识别 · 文件转写 · 多模型支持</p>
+      <p class="feature-card-tags">实时识别 · 文件转写 · Fun-ASR 引擎</p>
       <div class="feature-card-image">
         <img src="images/voice1a.png" alt="语音转文字 - 实时识别界面" loading="lazy" />
       </div>
@@ -88,30 +105,57 @@
 
   <div class="tech-grid">
     <div class="tech-card">
-      <div class="tech-card-icon">🤖</div>
-      <h4 class="tech-card-title">多模型支持</h4>
+      <div class="tech-card-icon">🐍</div>
+      <h4 class="tech-card-title">后端框架</h4>
       <p class="tech-card-desc">
-        Qwen3-ASR · Fun-ASR<br />
-        CosyVoice V1 / V2<br />
-        Paraformer-V2
+        FastAPI + Python 3.13+<br />
+        异步非阻塞架构<br />
+        Swagger / ReDoc 自动文档
+      </p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-card-icon">⚛️</div>
+      <h4 class="tech-card-title">前端技术</h4>
+      <p class="tech-card-desc">
+        Preact + TypeScript<br />
+        esbuild 构建<br />
+        轻量级 SPA 组件化架构
+      </p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-card-icon">🧠</div>
+      <h4 class="tech-card-title">AI 引擎</h4>
+      <p class="tech-card-desc">
+        DashScope SDK<br />
+        Fun-ASR 语音识别<br />
+        CosyVoice 语音合成
       </p>
     </div>
     <div class="tech-card">
       <div class="tech-card-icon">⚡</div>
-      <h4 class="tech-card-title">实时能力</h4>
+      <h4 class="tech-card-title">实时通信</h4>
       <p class="tech-card-desc">
-        WebSocket 低延迟传输<br />
+        WebSocket 双向流式传输<br />
         边说边识别<br />
-        毫秒级响应
+        毫秒级低延迟
       </p>
     </div>
     <div class="tech-card">
       <div class="tech-card-icon">☁️</div>
-      <h4 class="tech-card-title">云端集成</h4>
+      <h4 class="tech-card-title">云服务</h4>
       <p class="tech-card-desc">
-        阿里云 OSS 文件存储<br />
-        DashScope API<br />
+        阿里云 OSS 对象存储<br />
+        文件上传 / 下载<br />
         弹性扩展
+      </p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-card-icon">🔧</div>
+      <h4 class="tech-card-title">工程化</h4>
+      <p class="tech-card-desc">
+        uv + npm 双包管理<br />
+        pytest 测试框架<br />
+        TypeScript 类型检查
       </p>
     </div>
   </div>
@@ -119,26 +163,35 @@
   <!-- ===== 快速开始 ===== -->
   <section id="start" class="cta-section">
     <h2 class="cta-title">快速开始</h2>
-    <p class="cta-desc">三步部署，即刻体验</p>
+    <p class="cta-desc">四步部署，即刻体验</p>
     <div class="cta-steps">
       <div class="cta-step">
-        <div class="cta-step-num">1. 配置密钥</div>
-        <div class="cta-step-text">DASHSCOPE_API_KEY</div>
+        <div class="cta-step-num">1. 克隆仓库</div>
+        <div class="cta-step-text">git clone https://github.com/BlackBoxRecorder/voice-studio.git</div>
       </div>
       <div class="cta-step">
-        <div class="cta-step-num">2. 安装依赖</div>
-        <div class="cta-step-text">uv sync</div>
+        <div class="cta-step-num">2. 配置环境变量</div>
+        <div class="cta-step-text">DASHSCOPE_API_KEY + OSS_ACCESS_KEY_ID + OSS_ACCESS_KEY_SECRET</div>
       </div>
       <div class="cta-step">
-        <div class="cta-step-num">3. 启动服务</div>
-        <div class="cta-step-text">uv run dash-audio</div>
+        <div class="cta-step-num">3. 安装依赖</div>
+        <div class="cta-step-text">uv sync &amp; npm install</div>
       </div>
+      <div class="cta-step">
+        <div class="cta-step-num">4. 启动服务</div>
+        <div class="cta-step-text">npm run dev</div>
+      </div>
+    </div>
+    <div class="cta-button-wrap">
+      <a class="cta-github-btn" href="https://github.com/BlackBoxRecorder/voice-studio#readme" target="_blank" rel="noopener">
+        查看完整文档 →
+      </a>
     </div>
   </section>
 
   <!-- ===== Footer ===== -->
   <footer class="footer">
-    Voice Studio · 基于阿里云 DashScope · MIT License
+    Voice Studio · 基于阿里云 DashScope · MIT License · <a href="https://github.com/BlackBoxRecorder/voice-studio#" target="_blank">GitHub</a>
   </footer>
 
 </body>
