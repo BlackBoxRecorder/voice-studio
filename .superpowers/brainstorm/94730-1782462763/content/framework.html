@@ -1,0 +1,114 @@
+<h2>落地页整体框架 · 传统多段式 + 浅色科技风</h2>
+<p class="subtitle">六大板块，自上而下自然排列，固定顶栏导航</p>
+
+<div class="mockup">
+  <div class="mockup-header">页面结构总览（真实比例示意）</div>
+  <div class="mockup-body" style="padding: 0; background: #f8fafc; font-family: system-ui;">
+    
+    <!-- 固定导航栏 -->
+    <div style="background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); border-bottom: 1px solid #e2e8f0; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10;">
+      <div style="font-weight: 700; font-size: 14px; color: #4f46e5;">🎙️ Voice Studio</div>
+      <div style="display: flex; gap: 20px; font-size: 11px; color: #64748b;">
+        <span>功能</span><span>技术</span><span>开始</span>
+      </div>
+    </div>
+
+    <!-- Hero 首屏 -->
+    <div style="background: linear-gradient(135deg, #eff6ff 0%, #eef2ff 50%, #faf5ff 100%); padding: 60px 24px; text-align: center;">
+      <div style="max-width: 600px; margin: 0 auto;">
+        <div style="display: inline-block; background: #4f46e5; color: white; padding: 3px 12px; border-radius: 20px; font-size: 10px; margin-bottom: 16px;">基于阿里云 DashScope</div>
+        <div style="font-size: 32px; font-weight: 800; color: #1e293b; line-height: 1.3;">AI 语音工坊</div>
+        <div style="font-size: 14px; color: #64748b; margin-top: 12px; line-height: 1.6;">一站式语音处理平台 — 语音转文字、文字转语音、<br>声音克隆、字幕生成，四大能力赋能你的内容创作</div>
+      </div>
+    </div>
+
+    <!-- 功能板块标题 -->
+    <div style="padding: 40px 24px 16px; text-align: center;">
+      <div style="font-size: 20px; font-weight: 700; color: #1e293b;">核心功能</div>
+      <div style="font-size: 12px; color: #94a3b8; margin-top: 6px;">四大 AI 语音能力，覆盖全场景需求</div>
+    </div>
+
+    <!-- 功能卡片区 (2x2) -->
+    <div style="padding: 16px 24px; max-width: 800px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+      <div style="background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+        <div style="font-size: 13px; font-weight: 600; color: #1e293b;">🎙️ 语音转文字</div>
+        <div style="font-size: 11px; color: #64748b; margin-top: 4px;">实时识别 · 文件转写 · 多模型</div>
+        <div style="background: #f1f5f9; height: 60px; margin-top: 8px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #94a3b8;">📱 截图占位</div>
+      </div>
+      <div style="background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+        <div style="font-size: 13px; font-weight: 600; color: #1e293b;">🔊 文字转语音</div>
+        <div style="font-size: 11px; color: #64748b; margin-top: 4px;">预设音色 · 自定义音色 · CosyVoice</div>
+        <div style="background: #f1f5f9; height: 60px; margin-top: 8px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #94a3b8;">📱 截图占位</div>
+      </div>
+      <div style="background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+        <div style="font-size: 13px; font-weight: 600; color: #1e293b;">🎭 声音克隆</div>
+        <div style="font-size: 11px; color: #64748b; margin-top: 4px;">上传音频 · 训练音色 · 状态追踪</div>
+        <div style="background: #f1f5f9; height: 60px; margin-top: 8px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #94a3b8;">📱 截图占位</div>
+      </div>
+      <div style="background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+        <div style="font-size: 13px; font-weight: 600; color: #1e293b;">📝 字幕生成</div>
+        <div style="font-size: 11px; color: #64748b; margin-top: 4px;">Fun-ASR 转写 · SRT 输出 · 说话人分离</div>
+        <div style="background: #f1f5f9; height: 60px; margin-top: 8px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #94a3b8;">📱 截图占位</div>
+      </div>
+    </div>
+
+    <!-- 技术亮点 -->
+    <div style="padding: 40px 24px 16px; text-align: center;">
+      <div style="font-size: 20px; font-weight: 700; color: #1e293b;">技术亮点</div>
+      <div style="font-size: 12px; color: #94a3b8; margin-top: 6px;">驱动四大功能的核心能力</div>
+    </div>
+    <div style="padding: 16px 24px 40px; max-width: 700px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+      <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 12px; text-align: center;">
+        <div style="font-size: 11px; font-weight: 600; color: #1e293b;">🤖 多模型</div>
+        <div style="font-size: 10px; color: #64748b; margin-top: 4px;">Qwen3 / Fun-ASR<br>CosyVoice V1/V2</div>
+      </div>
+      <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 12px; text-align: center;">
+        <div style="font-size: 11px; font-weight: 600; color: #1e293b;">⚡ 实时能力</div>
+        <div style="font-size: 10px; color: #64748b; margin-top: 4px;">WebSocket 低延迟<br>边说边识别</div>
+      </div>
+      <div style="background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 12px; text-align: center;">
+        <div style="font-size: 11px; font-weight: 600; color: #1e293b;">☁️ 云端集成</div>
+        <div style="font-size: 10px; color: #64748b; margin-top: 4px;">阿里云 OSS<br>DashScope API</div>
+      </div>
+    </div>
+
+    <!-- 快速开始 -->
+    <div style="background: #4f46e5; padding: 40px 24px; text-align: center; color: white;">
+      <div style="font-size: 20px; font-weight: 700;">快速开始</div>
+      <div style="font-size: 12px; opacity: 0.8; margin-top: 6px;">三步部署，即刻体验</div>
+      <div style="display: flex; gap: 16px; justify-content: center; margin-top: 20px;">
+        <div style="background: rgba(255,255,255,0.15); border-radius: 8px; padding: 14px 18px; text-align: center;">
+          <div style="font-size: 11px; font-weight: 600;">1. 配置密钥</div>
+          <div style="font-size: 10px; opacity: 0.7; margin-top: 4px;">DashScope API Key</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.15); border-radius: 8px; padding: 14px 18px; text-align: center;">
+          <div style="font-size: 11px; font-weight: 600;">2. 安装依赖</div>
+          <div style="font-size: 10px; opacity: 0.7; margin-top: 4px;">uv sync</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.15); border-radius: 8px; padding: 14px 18px; text-align: center;">
+          <div style="font-size: 11px; font-weight: 600;">3. 启动服务</div>
+          <div style="font-size: 10px; opacity: 0.7; margin-top: 4px;">uv run dash-audio</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div style="padding: 20px 24px; text-align: center; font-size: 10px; color: #94a3b8; background: #f1f5f9;">
+      Voice Studio · 基于阿里云 DashScope · MIT License
+    </div>
+
+  </div>
+</div>
+
+<div class="pros-cons">
+  <div class="pros">
+    <h4>框架要点确认</h4>
+    <ul>
+      <li><b>配色</b>：白底 (#fff) + 浅灰分区 (#f8fafc / #f1f5f9)，Hero 区浅紫蓝渐变，CTA 区深紫 (#4f46e5)</li>
+      <li><b>卡片</b>：白色卡片 + 极细边框 (#e2e8f0) + 微阴影，统一圆角 8-12px</li>
+      <li><b>截图区</b>：功能卡片内嵌入截图，白底无缝融入</li>
+      <li><b>导航</b>：固定顶栏，毛玻璃效果，锚点平滑滚动</li>
+      <li><b>字体</b>：系统字体栈，标题 20-32px，正文 12-14px</li>
+    </ul>
+  </div>
+</div>

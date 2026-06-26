@@ -57,3 +57,4 @@ static/dist/
 
 # Qoder
 .qoder/
+*.mp4

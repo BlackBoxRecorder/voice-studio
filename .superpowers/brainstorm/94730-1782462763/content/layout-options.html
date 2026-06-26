@@ -1,0 +1,104 @@
+<h2>选择落地页布局方案</h2>
+<p class="subtitle">三种布局结构，点击卡片查看详情并做出选择</p>
+
+<div class="cards">
+  <div class="card" data-choice="scroll" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup" style="min-height: 240px;">
+        <div class="mockup-header">方案 A：全屏滚动式</div>
+        <div class="mockup-body" style="display: flex; flex-direction: column; gap: 8px; padding: 12px;">
+          <div class="placeholder" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 32px 16px; text-align: center; border-radius: 6px; font-size: 13px;">
+            ⚡ Hero 首屏<br><small>Voice Studio · AI 语音工坊</small>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+            <div class="placeholder" style="padding: 16px 8px; font-size: 11px; text-align: center;">🎙️ 语音转文字</div>
+            <div class="placeholder" style="padding: 16px 8px; font-size: 11px; text-align: center;">🔊 文字转语音</div>
+            <div class="placeholder" style="padding: 16px 8px; font-size: 11px; text-align: center;">🎭 声音克隆</div>
+            <div class="placeholder" style="padding: 16px 8px; font-size: 11px; text-align: center;">📝 字幕生成</div>
+          </div>
+          <div class="placeholder" style="padding: 12px; font-size: 11px; text-align: center;">⚙️ 技术亮点</div>
+          <div class="placeholder" style="padding: 12px; font-size: 11px; text-align: center;">🚀 快速开始</div>
+          <div style="text-align: center; font-size: 10px; color: #888; margin-top: 4px;">⬇ 全屏逐段滚动，沉浸式浏览</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>方案 A · 全屏滚动式</h3>
+      <p>每屏占满视口，逐段向下滚动，配合平滑过渡动画。适合追求视觉冲击力和故事性叙事的场景。</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="traditional" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup" style="min-height: 240px;">
+        <div class="mockup-header">方案 B：传统多段式</div>
+        <div class="mockup-body" style="display: flex; flex-direction: column; gap: 8px; padding: 12px;">
+          <div style="background: #1a1a2e; padding: 4px 8px; border-radius: 4px; display: flex; gap: 8px; font-size: 10px; color: #888;">
+            <span style="color: #7c8aff;">Voice Studio</span>
+            <span>功能</span><span>技术</span><span>开始</span>
+          </div>
+          <div class="placeholder" style="background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); color: white; padding: 24px 16px; text-align: center; border-radius: 6px; font-size: 12px;">
+            ⚡ Hero 首屏 · 价值主张
+          </div>
+          <div style="border-left: 2px solid #667eea; padding-left: 8px; font-size: 11px; color: #aaa;">── 语音转文字 ──</div>
+          <div style="border-left: 2px solid #667eea; padding-left: 8px; font-size: 11px; color: #aaa;">── 文字转语音 ──</div>
+          <div style="border-left: 2px solid #667eea; padding-left: 8px; font-size: 11px; color: #aaa;">── 声音克隆 ──</div>
+          <div style="border-left: 2px solid #667eea; padding-left: 8px; font-size: 11px; color: #aaa;">── 字幕生成 ──</div>
+          <div style="text-align: center; font-size: 10px; color: #888; margin-top: 4px;">── 固定顶栏 + 自然分段滚动 ──</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>方案 B · 传统多段式</h3>
+      <p>固定顶部导航栏，各板块以清晰的分割线自然排列。结构清晰、开发简单，浏览体验直观。</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="grid" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mockup" style="min-height: 240px;">
+        <div class="mockup-header">方案 C：视觉主导式</div>
+        <div class="mockup-body" style="display: flex; flex-direction: column; gap: 8px; padding: 12px;">
+          <div style="display: flex; gap: 8px; align-items: stretch;">
+            <div class="placeholder" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; text-align: center; border-radius: 6px; font-size: 12px; flex: 1;">
+              ⚡<br>Voice<br>Studio
+            </div>
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+              <div class="placeholder" style="padding: 10px 6px; font-size: 10px; text-align: center; flex: 1;">🎙️ ASR</div>
+              <div class="placeholder" style="padding: 10px 6px; font-size: 10px; text-align: center; flex: 1;">🔊 TTS</div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <div class="placeholder" style="padding: 10px 6px; font-size: 10px; text-align: center; flex: 1;">🎭 克隆</div>
+            <div class="placeholder" style="padding: 10px 6px; font-size: 10px; text-align: center; flex: 1;">📝 字幕</div>
+            <div class="placeholder" style="padding: 10px 6px; font-size: 10px; text-align: center; flex: 1;">⚙️ 技术</div>
+          </div>
+          <div style="text-align: center; font-size: 10px; color: #888; margin-top: 4px;">大图 + 卡片网格，信息密度高</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>方案 C · 视觉主导式</h3>
+      <p>以大图、卡片网格和交互动效为主导，信息密度高，适合快速浏览。功能展示更加紧凑有力。</p>
+    </div>
+  </div>
+</div>
+
+<div class="pros-cons">
+  <div class="pros">
+    <h4>我的推荐：方案 B · 传统多段式</h4>
+    <ul>
+      <li>HTML+CSS 纯静态实现，无 JS 依赖，最易维护</li>
+      <li>结构清晰直观，适合中文内容排版</li>
+      <li>与现代科技风（深色背景+渐变光效）完美融合</li>
+      <li>落地页的本质是内容传达，多段式最利于阅读</li>
+    </ul>
+  </div>
+  <div class="cons">
+    <h4>其他方案的取舍</h4>
+    <ul>
+      <li>方案 A 全屏滚动视觉效果强，但纯 CSS 实现复杂，且不适合信息量大的页面</li>
+      <li>方案 C 视觉主导式更适合图片多的场景，这里以截图展示为主，多段式更自然</li>
+    </ul>
+  </div>
+</div>
